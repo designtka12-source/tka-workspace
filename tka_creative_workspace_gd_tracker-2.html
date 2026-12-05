@@ -1,0 +1,2511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TKA Creative Workspace — GD Tracker</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Identity Services (Active when GOOGLE_CLIENT_ID is filled) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Minimalist Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Clean Linear / Notion / Apple Surface Cards */
+    .surface-card {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .surface-card-interactive:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.08);
+      transform: translateY(-1px);
+    }
+
+    /* Kanban Drag & Drop Visual Feedback */
+    .kanban-dropzone.drag-over {
+      border-color: #0f172a;
+      background-color: #f1f5f9;
+    }
+
+    .dragging-card {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+
+    /* Clean Styled Native Select for Colored Pills */
+    .pill-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.5rem center;
+      padding-right: 1.45rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-slate-900 selection:text-white">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 lg:px-8 py-3">
+    <div class="max-w-[1460px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Brand Identity & Live Sync Status -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center font-extrabold text-xs tracking-wider text-white shadow-xs">
+          TKA
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900">TKA Creative Workspace</h1>
+            <span id="connectionModeBadge" class="hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+              Interactive Preview
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="syncStatusText">Two-Way Sheet Sync • Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Month Switcher, Brand & PIC Config, View Modes, Sync & Lead Login -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Month Switcher -->
+        <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-1">
+          <span class="text-[11px] font-medium text-slate-500 pl-2.5 pr-1 hidden sm:inline">Tab:</span>
+          <select id="monthSelect" onchange="handleMonthChange()" class="bg-transparent text-xs font-bold text-slate-900 px-2 py-1 rounded-lg focus:outline-none cursor-pointer"></select>
+          <button onclick="openNewMonthModal()" title="Buat Tab Bulan Baru di Google Sheets" class="ml-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 transition">
+            + Bulan
+          </button>
+        </div>
+
+        <!-- Dynamic Brand & PIC Manager Button -->
+        <button onclick="openConfigModal('brand')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs">
+          <span>⚙️</span>
+          <span>Brand & PIC</span>
+        </button>
+
+        <!-- Preview Only: Simulate Requester Input in Google Sheet -->
+        <button id="simReqBtn" onclick="openRequesterSimModal()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5 shadow-2xs">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span>+ Simulasi Req Sheet</span>
+        </button>
+
+        <!-- View Switcher (List, Grid, Kanban + Lead Room & Data Log) -->
+        <div class="flex items-center bg-slate-100/90 border border-slate-200 rounded-xl p-1 gap-0.5">
+          <button id="btnViewList" onclick="setViewMode('list')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs transition flex items-center gap-1.5">
+            <span>☰</span><span>List</span>
+          </button>
+          <button id="btnViewGrid" onclick="setViewMode('grid')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <span>⊞</span><span>Grid</span>
+          </button>
+          <button id="btnViewKanban" onclick="setViewMode('kanban')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <span>▤</span><span>Kanban</span>
+          </button>
+          <!-- Exclusive 4th Tab for Lead GD -->
+          <button id="btnViewLeadRoom" onclick="setViewMode('lead_room')" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 transition items-center gap-1.5">
+            <span>👑</span>
+            <span>Lead Room & Data Log</span>
+            <span id="logCountBadge" class="px-1.5 py-0.5 bg-amber-100 text-amber-900 rounded-md text-[10px] font-mono font-bold">0</span>
+          </button>
+        </div>
+
+        <!-- Manual Sync -->
+        <button onclick="manualSync()" title="Tarik data & warna chip terbaru dari Google Sheets" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition">
+          ↻ Sync
+        </button>
+
+        <!-- Real Google Sign-In Container (Shown when GOOGLE_CLIENT_ID is configured) -->
+        <div id="realGoogleBtnContainer" class="hidden"></div>
+
+        <!-- Lead Login Trigger Button -->
+        <button id="leadLoginBtn" onclick="handleLeadLoginClick()" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-xs transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 10.2v3.6h5.1c-.2 1.2-.9 2.2-1.9 2.9l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.3-.2-1.9H12z"/>
+            <path fill="#34A853" d="M6.6 14.3l-.7.5-2.5 1.9C5 19.8 8.3 22 12 22c2.7 0 5-.9 6.6-2.4l-3.1-2.4c-.9.6-2 .9-3.5.9-2.7 0-5-1.8-5.8-4.3z"/>
+            <path fill="#4A90E2" d="M3.4 7.3C2.5 9 2 10.9 2 13s.5 4 1.4 5.7l3.2-2.4c-.2-.6-.4-1.3-.4-2s.1-1.4.4-2L3.4 7.3z"/>
+            <path fill="#FBBC05" d="M12 5.8c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.7 14.7 1.8 12 1.8 8.3 1.8 5 4 3.4 7.3l3.2 2.4c.8-2.5 3.1-3.9 5.4-3.9z"/>
+          </svg>
+          <span>Lead Login</span>
+        </button>
+
+        <!-- Active Lead GD Badge -->
+        <div id="leadActiveBadge" class="hidden items-center gap-2 bg-amber-50 border border-amber-200 text-amber-950 text-xs font-semibold px-3 py-1.5 rounded-xl">
+          <span>👑 Lead GD (designtka12@gmail.com)</span>
+          <button onclick="logoutLead()" class="text-[11px] text-slate-500 hover:text-slate-900 underline ml-1">Keluar</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-[1460px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
+
+    <!-- STANDARD GD WORKSPACE CONTROLS (Shown on List / Grid / Kanban) -->
+    <div id="standardWorkspaceControls" class="space-y-4">
+      <!-- KPI Summary Cards -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="surface-card rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Total Request (<span id="kpiMonthLabel">DEC</span>)</p>
+            <p id="statTotal" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">0</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-mono text-[11px] font-semibold">SHEET</span>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Scheduled & On Going</p>
+            <p id="statActive" class="text-2xl sm:text-3xl font-bold text-indigo-600 mt-1">0</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-semibold">ACTIVE</span>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Check, Approval & Revisi</p>
+            <p id="statReview" class="text-2xl sm:text-3xl font-bold text-amber-600 mt-1">0</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-semibold">REVIEW</span>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Completed / Finish</p>
+            <p id="statFinish" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-1">0</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold">FINISH</span>
+        </div>
+      </section>
+
+      <!-- Dynamic Colored Filter Bar -->
+      <section class="surface-card rounded-2xl p-3.5 space-y-3">
+        <div class="flex flex-col xl:flex-row gap-3 xl:items-center justify-between">
+          <!-- Dynamic Colored PIC Filter Pills -->
+          <div id="picFilterContainer" class="flex items-center gap-1.5 flex-wrap"></div>
+
+          <!-- Brand Dropdown, Status Dropdown & Search -->
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <select id="brandFilter" onchange="handleBrandDropdownChange(this.value)" class="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 rounded-xl px-3 py-2 focus:outline-none focus:border-slate-400 cursor-pointer">
+              <option value="ALL">Semua Brand</option>
+            </select>
+
+            <select id="statusFilter" onchange="renderWorkspace()" class="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 rounded-xl px-3 py-2 focus:outline-none focus:border-slate-400 cursor-pointer">
+              <option value="ALL">Semua Status</option>
+              <option value="ACTIVE_ONLY">Belum Finish</option>
+            </select>
+
+            <div class="relative w-full sm:w-64">
+              <input id="searchInput" oninput="renderWorkspace()" type="text" placeholder="Cari ROW 22, Brief, Reporter..." class="w-full bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:bg-white focus:border-slate-400" />
+              <button onclick="clearSearch()" title="Bersihkan" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Clickable Colored Brand Pills Strip -->
+        <div class="pt-2.5 border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto pb-1">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0">Brand Box:</span>
+          <div id="brandPillsStrip" class="flex items-center gap-1.5 shrink-0"></div>
+        </div>
+      </section>
+
+      <!-- Kanban Helper Banner -->
+      <div id="kanbanHelperBanner" class="hidden bg-white border border-slate-200 rounded-xl px-4 py-2.5 items-center justify-between text-xs text-slate-600">
+        <span>💡 <strong>Kanban Mode:</strong> Geser (<em>drag & drop</em>) kartu ke kolom tahap berikutnya untuk mengubah status di Sheet & mencatat ke Data Log.</span>
+      </div>
+    </div>
+
+    <!-- MAIN DYNAMIC VIEWPORT (LIST / GRID / KANBAN / LEAD ROOM & LOG) -->
+    <section id="workspaceContainer"></section>
+  </main>
+
+  <!-- SLIDE-OVER DETAIL DRAWER -->
+  <div id="drawerBackdrop" onclick="closeDrawer()" class="fixed inset-0 bg-slate-900/25 backdrop-blur-[2px] z-40 hidden transition-opacity"></div>
+  <aside id="taskDrawer" class="fixed top-0 right-0 h-full w-full max-w-lg bg-white border-l border-slate-200 z-50 transform translate-x-full transition-transform duration-200 flex flex-col shadow-2xl">
+    <!-- Colored Brand Top Accent Bar -->
+    <div id="drawerTopAccent" class="h-1.5 w-full bg-slate-900"></div>
+
+    <!-- Drawer Header -->
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="drawerCode" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 font-mono text-xs font-bold">ROW 2</span>
+        <span id="drawerBrandBox" class="px-2.5 py-1 rounded-lg text-xs font-bold shadow-2xs">Brand</span>
+        <span id="drawerPicBox" class="px-2.5 py-1 rounded-lg text-xs font-bold">PIC</span>
+      </div>
+      <button onclick="closeDrawer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition">✕</button>
+    </div>
+
+    <!-- Drawer Body -->
+    <div class="p-6 flex-1 overflow-y-auto space-y-5">
+      <!-- Request Metadata Card -->
+      <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between text-xs text-slate-500 border-b border-slate-200/80 pb-2.5">
+          <span>Reporter (Sheet): <strong id="drawerReporter" class="text-slate-800">-</strong></span>
+          <span>Deadline: <strong id="drawerDeadlineText" class="text-slate-900">-</strong></span>
+        </div>
+
+        <!-- Read-only Brief for Regular GD -->
+        <div id="normalBriefView">
+          <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Brief / Judul Request (Kolom D)</p>
+          <p id="drawerBriefDisplay" class="text-sm font-medium text-slate-800 mt-1.5 leading-relaxed whitespace-pre-wrap"></p>
+        </div>
+
+        <!-- Editable Metadata for Lead GD -->
+        <div id="leadMetadataEdit" class="hidden space-y-3 pt-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider font-bold text-amber-800">👑 Edit Info Request (Akses Lead GD)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">Brand (Kolom C)</label>
+              <select id="editBrandSelect" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">Deadline (Kolom H)</label>
+              <input id="editDeadlineInput" type="text" class="w-full bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-900" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Brief / Nama Project (Kolom D)</label>
+            <textarea id="editBriefInput" rows="2" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-slate-900"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- GD Execution Form -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Update Progres Tim GD</h4>
+          <span class="text-[11px] font-medium text-emerald-600">Auto-Sync ke Sheet</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">PIC GD (Kolom I)</label>
+            <select id="editPicSelect" onchange="previewDrawerPillColors()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-slate-900"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">Priority (Kolom G)</label>
+            <select id="editPrioritySelect" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900">
+              <option value="Highest">Highest</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Status Pengerjaan (Kolom E & Checkbox B)</label>
+          <select id="editStatusSelect" onchange="previewDrawerPillColors()" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Link Preview (Kolom K)</label>
+          <input id="editPreviewInput" type="text" placeholder="Tempel link preview GDrive / kode baris..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Link Final Artwork / FA (Kolom L)</label>
+          <input id="editFaInput" type="text" placeholder="Tempel link Final Artwork (misal: ROW 22 ✅ / Link Drive)..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900" />
+        </div>
+
+        <!-- COLUMN M: LOCKED FOR REGULAR GD, UNLOCKED FOR LEAD GD -->
+        <div id="colMLockedNotice" class="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div class="text-xs text-slate-500">
+            <span class="font-semibold text-slate-700">🔒 Kolom M (Lead Notes) Terkunci</span>
+            <p class="text-[11px] text-slate-400 mt-0.5">Login menggunakan designtka12@gmail.com untuk mengisi arahan Lead.</p>
+          </div>
+          <button onclick="handleLeadLoginClick()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 shrink-0 transition">
+            Lead Login
+          </button>
+        </div>
+
+        <div id="colMUnlockedBox" class="hidden bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+              <span>👑 Lead Notes & Direction (Kolom M)</span>
+            </label>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">Lead Only</span>
+          </div>
+          <textarea id="editLeadNotesInput" rows="3" placeholder="Tulis arahan revisi, catatan QC, atau sign-off khusus Lead GD..." class="w-full bg-white border border-amber-200 rounded-xl p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div class="px-6 py-4 border-t border-slate-200 bg-slate-50/80 flex items-center justify-between gap-3">
+      <span id="drawerDoneIndicator" class="text-xs text-slate-500">Checkbox Sheet: <strong class="text-slate-800">FALSE</strong></span>
+      <div class="flex items-center gap-2">
+        <button onclick="closeDrawer()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition">Batal</button>
+        <button id="saveDrawerBtn" onclick="saveTaskDrawer()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition">
+          Simpan ke Sheet
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MODAL: DYNAMIC BRAND & PIC COLOR MANAGER (ADD / EDIT / DELETE / SHEET SYNC) -->
+  <div id="configModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Kelola Brand & PIC GD (Two-Way Sheet Sync)</h3>
+          <p class="text-xs text-slate-500">Tambah, ubah warna box, atau hapus Brand & PIC. Otomatis menyesuaikan dropdown & warna chip Sheet.</p>
+        </div>
+        <button onclick="closeConfigModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Tabs & Sheet Sync Trigger -->
+      <div class="px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center bg-slate-200/70 rounded-xl p-1 gap-1">
+          <button id="tabBtnBrand" onclick="switchConfigTab('brand')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition">
+            Kelola Brand (<span id="countBrandTab">15</span>)
+          </button>
+          <button id="tabBtnPic" onclick="switchConfigTab('pic')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Kelola PIC GD (<span id="countPicTab">4</span>)
+          </button>
+        </div>
+
+        <button onclick="syncConfigFromSheet()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition">
+          <span>↻</span>
+          <span>Sync dari Sheet</span>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-6 overflow-y-auto flex-1 space-y-5">
+        <!-- Add / Edit Box Form -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 id="configFormTitle" class="text-xs font-bold uppercase tracking-wider text-slate-700">Tambah Brand Baru</h4>
+            <button id="cancelEditEntityBtn" onclick="resetEntityForm()" class="hidden text-[11px] font-semibold text-rose-600 hover:underline">
+              Batal Mode Edit
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <!-- Name Input -->
+            <div class="sm:col-span-5">
+              <label id="entityNameLabel" class="block text-[11px] font-medium text-slate-500 mb-1">Nama Brand</label>
+              <input id="entityNameInput" oninput="updateLivePillPreview()" type="text" placeholder="Contoh: La Maison" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900" />
+            </div>
+
+            <!-- Background Color Picker -->
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">Warna Box (BG)</label>
+              <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2 py-1.5">
+                <input id="entityBgPicker" oninput="syncHexFromPicker('bg')" type="color" value="#e0e7ff" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0" />
+                <input id="entityBgHex" oninput="syncPickerFromHex('bg')" type="text" value="#e0e7ff" maxlength="7" class="w-full font-mono text-[11px] text-slate-700 focus:outline-none uppercase" />
+              </div>
+            </div>
+
+            <!-- Text Color Picker -->
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">Warna Teks</label>
+              <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2 py-1.5">
+                <input id="entityTextPicker" oninput="syncHexFromPicker('text')" type="color" value="#3730a3" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0" />
+                <input id="entityTextHex" oninput="syncPickerFromHex('text')" type="text" value="#3730a3" maxlength="7" class="w-full font-mono text-[11px] text-slate-700 focus:outline-none uppercase" />
+              </div>
+            </div>
+
+            <!-- Auto Contrast Helper -->
+            <div class="sm:col-span-1 flex justify-end">
+              <button onclick="autoContrastText()" title="Otomatis sesuaikan kontras warna teks" class="w-full py-2 px-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600">
+                Aa
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Preview & Save Button -->
+          <div class="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="text-[11px] font-medium text-slate-500">Live Preview Box:</span>
+              <span id="entityLivePreview" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold shadow-2xs" style="background-color:#e0e7ff; color:#3730a3;">
+                Preview Box
+              </span>
+            </div>
+
+            <button id="saveEntityBtn" onclick="saveEntityConfig()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              + Simpan & Sync Sheet
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Entities List -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h4 id="entityListHeading" class="text-xs font-bold uppercase tracking-wider text-slate-400">Daftar Brand Aktif</h4>
+            <span class="text-[11px] text-slate-400">Klik Edit untuk ubah warna/nama, atau Hapus</span>
+          </div>
+          <div id="entityItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+        <span>Jika ada Brand / PIC baru diketik dari Google Sheets, sistem otomatis membuatkan box berwarna.</span>
+        <button onclick="closeConfigModal()" class="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-semibold text-xs">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SIMULATED GOOGLE LOGIN FOR LEAD GD (ACTIVE IN PREVIEW MODE) -->
+  <div id="googleModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#EA4335" d="M12 10.2v3.6h5.1c-.2 1.2-.9 2.2-1.9 2.9l3.1 2.4c1.8-1.7 2.8-4.1 2.8-7 0-.7-.1-1.3-.2-1.9H12z"/>
+              <path fill="#34A853" d="M6.6 14.3l-.7.5-2.5 1.9C5 19.8 8.3 22 12 22c2.7 0 5-.9 6.6-2.4l-3.1-2.4c-.9.6-2 .9-3.5.9-2.7 0-5-1.8-5.8-4.3z"/>
+              <path fill="#4A90E2" d="M3.4 7.3C2.5 9 2 10.9 2 13s.5 4 1.4 5.7l3.2-2.4c-.2-.6-.4-1.3-.4-2s.1-1.4.4-2L3.4 7.3z"/>
+              <path fill="#FBBC05" d="M12 5.8c1.5 0 2.8.5 3.9 1.5l2.9-2.9C17 2.7 14.7 1.8 12 1.8 8.3 1.8 5 4 3.4 7.3l3.2 2.4c.8-2.5 3.1-3.9 5.4-3.9z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Sign in with Google — Lead GD</h3>
+            <p class="text-[11px] text-slate-500">Membuka Kolom M & Tab Lead Room + Data Log</p>
+          </div>
+        </div>
+        <button onclick="closeGoogleLoginModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+
+      <div class="space-y-2.5">
+        <button onclick="simulateGoogleLogin('designtka12@gmail.com')" class="w-full text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-amber-50/70 border border-slate-200 hover:border-amber-300 transition flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">👑</div>
+            <div>
+              <p class="text-xs font-bold text-slate-900">Lead Graphic Design TKA</p>
+              <p class="text-[11px] text-slate-500">designtka12@gmail.com</p>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">Authorized</span>
+        </button>
+
+        <button onclick="simulateGoogleLogin('staff.design@gmail.com')" class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 transition flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center">GD</div>
+            <div>
+              <p class="text-xs font-semibold text-slate-700">Akun Gmail Biasa (Non-Lead)</p>
+              <p class="text-[11px] text-slate-400">staff.design@gmail.com</p>
+            </div>
+          </div>
+          <span class="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700">Ditolak</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE NEW MONTH TAB -->
+  <div id="newMonthModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+      <h3 class="text-base font-bold text-slate-900">Buat Tab Bulan Baru</h3>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Tab baru otomatis dibuat di Google Sheets <strong>LOAD DESIGN TKA</strong> lengkap dengan format kolom A–M serta validasi Brand & PIC terbaru.
+      </p>
+      <input id="newMonthNameInput" type="text" placeholder="Contoh: JAN 2027" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 uppercase focus:outline-none focus:bg-white focus:border-slate-900" />
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeNewMonthModal()" class="px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900">Batal</button>
+        <button id="createMonthSubmitBtn" onclick="confirmCreateMonth()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white">Buat Tab Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SIMULATE REQUESTER INPUT IN SHEET (INCLUDES TESTING AUTO-REGISTER NEW BRAND/PIC) -->
+  <div id="requesterSimModal" class="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Simulasi Input Baris dari Google Sheet</h3>
+          <p class="text-[11px] text-slate-500">Bisa pilih Brand yang ada atau ketik Brand baru dari Sheet untuk tes auto-sync box warna</p>
+        </div>
+        <button onclick="closeRequesterSimModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Pilih / Ketik Brand (Kolom C)</label>
+            <input id="simBrandInput" list="simBrandDatalist" type="text" value="Whiteinc" placeholder="Pilih atau ketik baru..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:bg-white" />
+            <datalist id="simBrandDatalist"></datalist>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Reporter (Kolom J)</label>
+            <input id="simReporter" type="text" value="SALSA" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 uppercase focus:outline-none focus:bg-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-slate-500 mb-1">Brief / Nama Project (Kolom D)</label>
+          <textarea id="simBrief" rows="2" placeholder="Contoh: KEY VISUAL NEW PRODUCT LAUNCH + IG STORY RESIZE" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:bg-white"></textarea>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Priority (Kolom G)</label>
+            <select id="simPriority" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-slate-900">
+              <option value="Highest">Highest</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Deadline (Kolom H)</label>
+            <input id="simDeadline" type="text" value="19 Dec 2026" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Warna Chip Sheet</label>
+            <input id="simSheetChipBg" type="color" value="#0d9488" title="Warna chip jika Brand baru dari Sheet" class="w-full h-[34px] rounded-xl border border-slate-200 bg-slate-50 p-1 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeRequesterSimModal()" class="px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-900">Batal</button>
+        <button onclick="submitRequesterSim()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white">
+          + Masuk ke Web
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg">
+    <span id="toastText">Tersimpan</span>
+  </div>
+
+  <script>
+    // ============================================================================
+    // 1. TOP-LEVEL DEPLOYMENT CONFIGURATION (DUAL MODE: LIVE API + PREVIEW)
+    // ============================================================================
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzgbAPYowB1FD0I9rDCUmUA0KuVKNJr5AN5rdbQGJjV8OIOZ8-hMIoN4ACeqctZM8agKQ/exec'; // Isi URL /exec Apps Script saat deploy
+    const GOOGLE_CLIENT_ID = ''; // Isi Google OAuth Client ID saat deploy
+    const WHITELIST_LEAD = 'designtka12@gmail.com';
+
+    const IS_LIVE_API = APPS_SCRIPT_URL.trim().startsWith('https://script.google.com/');
+    const HAS_GOOGLE_CLIENT = GOOGLE_CLIENT_ID.trim().endsWith('.apps.googleusercontent.com');
+
+    // ============================================================================
+    // 2. PRELOADED COLORED PILL CONFIGS (SYNCED WITH GOOGLE SHEET CHIPS)
+    // ============================================================================
+    let brandRegistry = [
+      { name: 'Whiteinc',    bgColor: '#ff2ec4', textColor: '#ffffff' },
+      { name: 'Whiteforma',  bgColor: '#fed7aa', textColor: '#7c2d12' },
+      { name: 'Vantelie',    bgColor: '#cbd5e1', textColor: '#0f172a' },
+      { name: 'SQL',         bgColor: '#78350f', textColor: '#fef3c7' },
+      { name: 'Sandrinna',   bgColor: '#5b21b6', textColor: '#ffffff' },
+      { name: 'Mukka',       bgColor: '#f43f85', textColor: '#111827' },
+      { name: 'Glowtific',   bgColor: '#b08455', textColor: '#111827' },
+      { name: 'Aura',        bgColor: '#fca5a5', textColor: '#7f1d1d' },
+      { name: 'Atmoscent',   bgColor: '#166534', textColor: '#dcfce7' },
+      { name: 'Alvala',      bgColor: '#1d4ed8', textColor: '#ffffff' },
+      { name: 'FWB',         bgColor: '#dbeafe', textColor: '#1e3a8a' },
+      { name: 'Savile',      bgColor: '#443726', textColor: '#fde68a' },
+      { name: 'LMP',         bgColor: '#b91c1c', textColor: '#ffffff' },
+      { name: 'ULTRAVIOLET', bgColor: '#7dd3fc', textColor: '#0c4a6e' },
+      { name: 'Kerava',      bgColor: '#7f1d1d', textColor: '#fecaca' }
+    ];
+
+    let picRegistry = [
+      { name: 'Wiki', bgColor: '#e0e7ff', textColor: '#3730a3' },
+      { name: 'Rere', bgColor: '#fce7f3', textColor: '#9d174d' },
+      { name: 'Yola', bgColor: '#dcfce7', textColor: '#166534' },
+      { name: 'Rani', bgColor: '#fef3c7', textColor: '#92400e' }
+    ];
+
+    const statusRegistry = [
+      { name: 'WAITING RESPONSE', bgColor: '#fecdd3', textColor: '#881337' },
+      { name: 'USER INTERVIEW',   bgColor: '#334155', textColor: '#f8fafc' },
+      { name: 'DESIGN SCHEDULED', bgColor: '#fed7aa', textColor: '#7c2d12' },
+      { name: 'ON GOING',         bgColor: '#e9d5ff', textColor: '#581c87' },
+      { name: 'ON HOLD',          bgColor: '#581c87', textColor: '#ffffff' },
+      { name: 'APPROVAL',         bgColor: '#e2e8f0', textColor: '#1e293b' },
+      { name: 'USER CHECK',       bgColor: '#bae6fd', textColor: '#0c4a6e' },
+      { name: 'REVISION',         bgColor: '#fde68a', textColor: '#78350f' },
+      { name: 'LINK DELIVERY',    bgColor: '#bfdbfe', textColor: '#1e40af' },
+      { name: 'FINISH',           bgColor: '#bbf7d0', textColor: '#14532d' },
+      { name: 'CANCELED',         bgColor: '#b91c1c', textColor: '#ffffff' }
+    ];
+
+    // Harmonious fallback palettes when auto-generating colors for unknown Sheet entries
+    const AUTO_PALETTES = [
+      { bgColor: '#ccfbf1', textColor: '#115e59' },
+      { bgColor: '#fae8ff', textColor: '#86198f' },
+      { bgColor: '#e0f2fe', textColor: '#075985' },
+      { bgColor: '#ecfccb', textColor: '#3f6212' },
+      { bgColor: '#ffe4e6', textColor: '#9f1239' },
+      { bgColor: '#ede9fe', textColor: '#5b21b6' }
+    ];
+
+    // ============================================================================
+    // 3. REALISTIC PRELOADED TKA DATA (OCT, NOV, DEC) & AUDIT DATA LOG
+    // ============================================================================
+    let sheetDatabase = {
+      'OCT': [
+        { rowNumber: 2, brand: 'Whiteinc', brief: 'WHITEINC 10.10 TWIN DATE - KEY VISUAL & MARKETPLACE BANNER SET', status: 'FINISH', priority: 'Highest', deadline: '8 Oct 2026', pic: 'Wiki', reporter: 'WINDA', linkPreview: 'ROW 2', linkFa: 'ROW 2 ✅', leadNotes: 'KV utama sudah approved.' },
+        { rowNumber: 3, brand: 'Sandrinna', brief: 'SANDRINNA SAKURA POP & BREEZE OCEAN - PRODUCT DETAIL PAGE (PDP)', status: 'FINISH', priority: 'Medium', deadline: '14 Oct 2026', pic: 'Rere', reporter: 'SALSA', linkPreview: 'ROW 3', linkFa: 'ROW 3 ✅', leadNotes: '' },
+        { rowNumber: 4, brand: 'Atmoscent', brief: 'ATMOSCENT - DEKORASI SHOPEE MALL & BUNDLING CARD', status: 'FINISH', priority: 'Medium', deadline: '21 Oct 2026', pic: 'Yola', reporter: 'LARAS', linkPreview: 'ROW 4', linkFa: 'ROW 4 ✅', leadNotes: '' }
+      ],
+      'NOV': [
+        { rowNumber: 2, brand: 'Sandrinna', brief: 'SANDRINNA DARLING DIVA EDP - KEY VISUAL LAUNCH & IG STORY', status: 'FINISH', priority: 'Highest', deadline: '18 Nov 2026', pic: 'Wiki', reporter: 'SALSA', linkPreview: 'ROW 2', linkFa: 'ROW 2 ✅', leadNotes: 'Lighting botol parfum sudah pas.' },
+        { rowNumber: 3, brand: 'Glowtific', brief: 'GLOWTIFIC NOVEMBER - EDITORIAL PLAN IG FEED & REELS COVER', status: 'FINISH', priority: 'Medium', deadline: '22 Nov 2026', pic: 'Rani', reporter: 'AZKA', linkPreview: 'ROW 3', linkFa: 'ROW 3 ✅', leadNotes: '' },
+        { rowNumber: 4, brand: 'LMP', brief: 'LA MAISON DE PARFUM (FLEUR DE LUNE) - PACKAGING BOX & MOCKUP', status: 'USER CHECK', priority: 'Highest', deadline: '28 Nov 2026', pic: 'Yola', reporter: 'CINDY', linkPreview: 'https://drive.google.com/preview-lmp', linkFa: '', leadNotes: 'Cek detail emboss emas sebelum cetak.' }
+      ],
+      'DEC': [
+        { rowNumber: 2, brand: 'Aura', brief: 'AURA BRIGHT DECEMBER - EP Instagram SLIDE 7 (Hero Ingredients)', status: 'ON GOING', priority: 'Highest', deadline: '6 Dec 2026', pic: 'Wiki', reporter: 'SALSA', linkPreview: 'ROW 2', linkFa: '', leadNotes: 'Pastikan visual tetap clean & tonjolkan tekstur.' },
+        { rowNumber: 3, brand: 'Whiteinc', brief: 'WHITEINC GLUCOWHITE SERIES - KEY VISUAL CAMPAIGN DECEMBER', status: 'USER CHECK', priority: 'Highest', deadline: '7 Dec 2026', pic: 'Rere', reporter: 'WINDA', linkPreview: 'https://drive.google.com/whiteinc-dec', linkFa: '', leadNotes: 'Menunggu konfirmasi klaim BPOM dari tim brand.' },
+        { rowNumber: 4, brand: 'Sandrinna', brief: 'SANDRINNA HOLIDAY GIFT SET - BUNDLING KV & POP UP STORE DISPLAY', status: 'REVISION', priority: 'Highest', deadline: '8 Dec 2026', pic: 'Wiki', reporter: 'SALSA', linkPreview: 'ROW 4', linkFa: '', leadNotes: 'Revisi minor: perbesar proporsi botol 15%.' },
+        { rowNumber: 5, brand: 'Atmoscent', brief: 'ATMOSCENT 12.12 MEGA SALE - SHOPEE & TOKOPEDIA HOMEPAGE', status: 'DESIGN SCHEDULED', priority: 'Medium', deadline: '10 Dec 2026', pic: 'Yola', reporter: 'LARAS', linkPreview: '', linkFa: '', leadNotes: '' },
+        { rowNumber: 12, brand: 'Glowtific', brief: 'GLOWTIFIC MASTER 2026 - PDP UPDATE & INGREDIENTS INFOGRAPHIC', status: 'ON GOING', priority: 'Medium', deadline: '11 Dec 2026', pic: 'Rani', reporter: 'AZKA', linkPreview: 'ROW 12', linkFa: '', leadNotes: '' },
+        { rowNumber: 15, brand: 'Savile', brief: 'SAVILE FRAGRANCE NOTES VISUAL - BERGAMOT, COFFEE & SANDALWOOD', status: 'LINK DELIVERY', priority: 'Medium', deadline: '5 Dec 2026', pic: 'Wiki', reporter: 'CINDY', linkPreview: 'ROW 15', linkFa: 'https://drive.google.com/fa-savile', leadNotes: 'Final Artwork siap naik tayang.' },
+        { rowNumber: 18, brand: 'ULTRAVIOLET', brief: 'ULTRAVIOLET SUNSCREEN NPL - TEASER COUNTDOWN & KV LAUNCH', status: 'WAITING RESPONSE', priority: 'Highest', deadline: '12 Dec 2026', pic: '', reporter: 'FEBI', linkPreview: '', linkFa: '', leadNotes: 'Assign ke Rere atau Rani setelah materi foto lengkap.' },
+        { rowNumber: 21, brand: 'Alvala', brief: 'ALVALA SKINCARE - PR PACKAGE INSERT CARD & THANK YOU VOUCHER', status: 'FINISH', priority: 'Low', deadline: '4 Dec 2026', pic: 'Rani', reporter: 'WINDA', linkPreview: 'ROW 21', linkFa: 'ROW 21 ✅', leadNotes: '' },
+        { rowNumber: 22, brand: 'Kerava', brief: 'KERAVA HAIR CARE - FINAL ARTWORK (FA) PACKAGING TUBE 150ML', status: 'APPROVAL', priority: 'Highest', deadline: '15 Dec 2026', pic: 'Yola', reporter: 'LARAS', linkPreview: 'ROW 22', linkFa: '', leadNotes: 'Cek posisi barcode & netto sebelum kirim ke pabrik.' }
+      ]
+    };
+
+    let activityLogs = [
+      { id: 104, timestamp: '05 Des 2026, 15:10 WIB', actor: 'designtka12@gmail.com', role: 'Lead GD', target: 'DEC • ROW 22', action: 'Lead Notes Updated', detail: 'Kosong → "Cek posisi barcode & netto sebelum kirim ke pabrik."' },
+      { id: 103, timestamp: '05 Des 2026, 14:35 WIB', actor: 'Wiki', role: 'PIC GD', target: 'DEC • ROW 15', action: 'Status Changed', detail: 'Status: USER CHECK → LINK DELIVERY • Link FA diisi' },
+      { id: 102, timestamp: '05 Des 2026, 13:48 WIB', actor: 'Rere', role: 'PIC GD', target: 'DEC • ROW 3', action: 'Status Changed', detail: 'Status: ON GOING → USER CHECK (Whiteinc Glucowhite)' },
+      { id: 101, timestamp: '05 Des 2026, 11:20 WIB', actor: 'FEBI (Sheet)', role: 'Requester', target: 'DEC • ROW 18', action: 'New Sheet Row', detail: 'Baris baru masuk dari Sheet: [ULTRAVIOLET] SUNSCREEN NPL' }
+    ];
+
+    // ============================================================================
+    // 4. APPLICATION STATE
+    // ============================================================================
+    let state = {
+      tabs: Object.keys(sheetDatabase),
+      activeMonth: 'DEC',
+      viewMode: 'list', // 'list' | 'grid' | 'kanban' | 'lead_room'
+      picFilter: 'ALL',
+      brandFilter: 'ALL',
+      isLead: false,
+      leadEmail: '',
+      idToken: localStorage.getItem('tka_lead_id_token') || '',
+      editingRowNumber: null,
+      draggedRowNumber: null,
+      // Brand & PIC Config Modal State
+      configTab: 'brand', // 'brand' | 'pic'
+      editingEntityOriginalName: null,
+      pendingDeleteEntity: null,
+      // Lead Room Data Log Filters
+      logActionFilter: 'ALL',
+      logActorFilter: 'ALL',
+      logSearchQuery: ''
+    };
+
+    // ============================================================================
+    // 5. COLOR & DYNAMIC ENTITY HELPERS (AUTO-SYNC UNKNOWN BRANDS / PICS)
+    // ============================================================================
+    function getAutoContrastColor(hexBg) {
+      const clean = String(hexBg || '#e2e8f0').replace('#', '');
+      if (clean.length !== 6) return '#0f172a';
+      const r = parseInt(clean.substring(0, 2), 16);
+      const g = parseInt(clean.substring(2, 4), 16);
+      const b = parseInt(clean.substring(4, 6), 16);
+      const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+      return yiq >= 150 ? '#0f172a' : '#ffffff';
+    }
+
+    function hashStringPalette(name) {
+      let hash = 0;
+      const str = String(name || 'Item');
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return AUTO_PALETTES[Math.abs(hash) % AUTO_PALETTES.length];
+    }
+
+    function getBrandStyle(brandName) {
+      if (!brandName) return { name: 'No Brand', bgColor: '#f1f5f9', textColor: '#475569' };
+      const found = brandRegistry.find(b => b.name.toLowerCase() === String(brandName).toLowerCase());
+      if (found) return found;
+      const fallback = hashStringPalette(brandName);
+      return { name: brandName, bgColor: fallback.bgColor, textColor: fallback.textColor };
+    }
+
+    function getPicStyle(picName) {
+      if (!picName) return { name: 'Unassigned', bgColor: '#fff1f2', textColor: '#be123c' };
+      const found = picRegistry.find(p => p.name.toLowerCase() === String(picName).toLowerCase());
+      if (found) return found;
+      const fallback = hashStringPalette(picName);
+      return { name: picName, bgColor: fallback.bgColor, textColor: fallback.textColor };
+    }
+
+    function getStatusStyle(statusName) {
+      const found = statusRegistry.find(s => s.name.toLowerCase() === String(statusName || '').toLowerCase());
+      return found || { name: statusName || 'WAITING RESPONSE', bgColor: '#f1f5f9', textColor: '#475569' };
+    }
+
+    // Automatically registers any unknown Brand or PIC arriving from Google Sheets
+    function ensureDynamicEntitiesSynced(tasksList, externalConfig = null) {
+      let addedNew = false;
+
+      if (externalConfig) {
+        if (Array.isArray(externalConfig.brands) && externalConfig.brands.length) {
+          brandRegistry = externalConfig.brands;
+        }
+        if (Array.isArray(externalConfig.pics) && externalConfig.pics.length) {
+          picRegistry = externalConfig.pics;
+        }
+      }
+
+      (tasksList || []).forEach(task => {
+        const bName = String(task.brand || '').trim();
+        if (bName && !brandRegistry.some(b => b.name.toLowerCase() === bName.toLowerCase())) {
+          const palette = task.brandBg
+            ? { bgColor: task.brandBg, textColor: task.brandText || getAutoContrastColor(task.brandBg) }
+            : hashStringPalette(bName);
+          brandRegistry.push({ name: bName, bgColor: palette.bgColor, textColor: palette.textColor });
+          recordActivityLog({
+            actor: 'Google Sheet Sync',
+            role: 'System',
+            target: `CONFIG • BRAND`,
+            action: 'Brand Auto-Synced',
+            detail: `Brand baru dari Sheet terdeteksi: "${bName}" (${palette.bgColor})`
+          });
+          addedNew = true;
+        } else if (bName && task.brandBg) {
+          // Sync updated chip color from Sheet if provided
+          const existingBrand = brandRegistry.find(b => b.name.toLowerCase() === bName.toLowerCase());
+          if (existingBrand && existingBrand.bgColor.toLowerCase() !== task.brandBg.toLowerCase()) {
+            existingBrand.bgColor = task.brandBg;
+            existingBrand.textColor = task.brandText || getAutoContrastColor(task.brandBg);
+            addedNew = true;
+          }
+        }
+
+        const pName = String(task.pic || '').trim();
+        if (pName && !picRegistry.some(p => p.name.toLowerCase() === pName.toLowerCase())) {
+          const palette = task.picBg
+            ? { bgColor: task.picBg, textColor: task.picText || getAutoContrastColor(task.picBg) }
+            : hashStringPalette(pName);
+          picRegistry.push({ name: pName, bgColor: palette.bgColor, textColor: palette.textColor });
+          recordActivityLog({
+            actor: 'Google Sheet Sync',
+            role: 'System',
+            target: `CONFIG • PIC`,
+            action: 'PIC Auto-Synced',
+            detail: `PIC baru dari Sheet terdeteksi: "${pName}" (${palette.bgColor})`
+          });
+          addedNew = true;
+        }
+      });
+
+      if (addedNew) {
+        refreshAllDynamicControls();
+      }
+    }
+
+    function renderBrandPillHTML(brandName, extraClasses = 'px-2.5 py-0.5 text-[11px]') {
+      const st = getBrandStyle(brandName);
+      return `<span class="inline-flex items-center rounded-md font-bold tracking-tight shadow-2xs ${extraClasses}" style="background-color:${st.bgColor}; color:${st.textColor};">${escapeHtml(st.name)}</span>`;
+    }
+
+    function renderPicPillHTML(picName, extraClasses = 'px-2.5 py-0.5 text-[11px]') {
+      if (!picName) {
+        return `<span class="inline-flex items-center gap-1 rounded-md font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 ${extraClasses}">Unassigned</span>`;
+      }
+      const st = getPicStyle(picName);
+      return `<span class="inline-flex items-center gap-1.5 rounded-md font-bold shadow-2xs ${extraClasses}" style="background-color:${st.bgColor}; color:${st.textColor};"><span class="w-3.5 h-3.5 rounded-full bg-black/10 flex items-center justify-center text-[9px] font-extrabold">${escapeHtml(st.name[0].toUpperCase())}</span><span>${escapeHtml(st.name)}</span></span>`;
+    }
+
+    function renderStatusPillHTML(statusName, extraClasses = 'px-2.5 py-0.5 text-[10px]') {
+      const st = getStatusStyle(statusName);
+      return `<span class="inline-flex items-center rounded-full font-bold tracking-wide ${extraClasses}" style="background-color:${st.bgColor}; color:${st.textColor};">${escapeHtml(st.name)}</span>`;
+    }
+
+    // ============================================================================
+    // 6. INITIALIZATION & DUAL-MODE AUTHENTICATION
+    // ============================================================================
+    window.onload = function () {
+      // Scan all preloaded months to ensure dynamic entities match
+      Object.values(sheetDatabase).forEach(list => ensureDynamicEntitiesSynced(list));
+      refreshAllDynamicControls();
+      populateStatusControls();
+      updateConnectionModeUI();
+
+      if (HAS_GOOGLE_CLIENT && window.google) {
+        initRealGoogleAuth();
+      }
+
+      if (IS_LIVE_API) {
+        fetchFromAppsScript(false);
+        setInterval(() => fetchFromAppsScript(false), 60000);
+      } else {
+        renderMonthDropdown();
+        updateLogBadge();
+        setViewMode('list');
+      }
+    };
+
+    function updateConnectionModeUI() {
+      const badge = document.getElementById('connectionModeBadge');
+      const simBtn = document.getElementById('simReqBtn');
+      if (IS_LIVE_API) {
+        badge.innerText = 'Live Google Sheets';
+        badge.className = 'hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        simBtn.classList.add('hidden');
+      } else {
+        badge.innerText = 'Interactive Preview';
+      }
+    }
+
+    function refreshAllDynamicControls() {
+      // 1. PIC Colored Filter Pills
+      const picContainer = document.getElementById('picFilterContainer');
+      const allActive = state.picFilter === 'ALL';
+      let picHTML = `
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">PIC GD:</span>
+        <button onclick="setPicFilter('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${allActive ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'}">
+          Semua
+        </button>
+      `;
+
+      picRegistry.forEach(p => {
+        const isSelected = state.picFilter.toLowerCase() === p.name.toLowerCase();
+        const ringCls = isSelected ? 'ring-2 ring-slate-900 ring-offset-1 scale-[1.02]' : 'opacity-85 hover:opacity-100';
+        picHTML += `
+          <button
+            onclick="setPicFilter('${escapeAttr(p.name)}')"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${ringCls}"
+            style="background-color:${p.bgColor}; color:${p.textColor};"
+          >
+            <span class="w-4 h-4 rounded-full bg-black/10 text-[9px] font-extrabold flex items-center justify-center">${escapeHtml(p.name[0].toUpperCase())}</span>
+            <span>${escapeHtml(p.name)}</span>
+          </button>
+        `;
+      });
+
+      const unassignedSelected = state.picFilter === 'UNASSIGNED';
+      picHTML += `
+        <button
+          onclick="setPicFilter('UNASSIGNED')"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${unassignedSelected ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'}"
+        >
+          Unassigned
+        </button>
+      `;
+      picContainer.innerHTML = picHTML;
+
+      // 2. Brand Dropdown & Colored Brand Strip
+      const brandFilterEl = document.getElementById('brandFilter');
+      if (state.brandFilter !== 'ALL' && !brandRegistry.some(b => b.name === state.brandFilter)) {
+        state.brandFilter = 'ALL';
+      }
+      brandFilterEl.innerHTML = `<option value="ALL">Semua Brand (${brandRegistry.length})</option>` +
+        brandRegistry.map(b => `<option value="${escapeAttr(b.name)}" ${state.brandFilter === b.name ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('');
+
+      const stripEl = document.getElementById('brandPillsStrip');
+      let stripHTML = `
+        <button onclick="handleBrandDropdownChange('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${state.brandFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+          All
+        </button>
+      `;
+      stripHTML += brandRegistry.map(b => {
+        const active = state.brandFilter === b.name;
+        return `
+          <button
+            onclick="handleBrandDropdownChange('${escapeAttr(b.name)}')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${active ? 'ring-2 ring-slate-900 ring-offset-1' : 'opacity-85 hover:opacity-100'}"
+            style="background-color:${b.bgColor}; color:${b.textColor};"
+          >
+            ${escapeHtml(b.name)}
+          </button>
+        `;
+      }).join('');
+      stripEl.innerHTML = stripHTML;
+
+      // 3. Drawer Selects & Sim Modal Datalist
+      const editBrandSelect = document.getElementById('editBrandSelect');
+      editBrandSelect.innerHTML = brandRegistry.map(b => `<option value="${escapeAttr(b.name)}">${escapeHtml(b.name)}</option>`).join('');
+
+      const editPicSelect = document.getElementById('editPicSelect');
+      editPicSelect.innerHTML = `<option value="">-- Unassigned --</option>` +
+        picRegistry.map(p => `<option value="${escapeAttr(p.name)}">${escapeHtml(p.name)}</option>`).join('');
+
+      const simDatalist = document.getElementById('simBrandDatalist');
+      simDatalist.innerHTML = brandRegistry.map(b => `<option value="${escapeAttr(b.name)}"></option>`).join('');
+
+      // 4. Update counts in Config Modal Tabs
+      document.getElementById('countBrandTab').innerText = brandRegistry.length;
+      document.getElementById('countPicTab').innerText = picRegistry.length;
+    }
+
+    function populateStatusControls() {
+      const statusFilter = document.getElementById('statusFilter');
+      const editStatusSelect = document.getElementById('editStatusSelect');
+      statusFilter.innerHTML = `<option value="ALL">Semua Status (${statusRegistry.length})</option><option value="ACTIVE_ONLY">Belum Finish</option>` +
+        statusRegistry.map(s => `<option value="${escapeAttr(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+      editStatusSelect.innerHTML = statusRegistry.map(s => `<option value="${escapeAttr(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+    }
+
+    function initRealGoogleAuth() {
+      document.getElementById('leadLoginBtn').classList.add('hidden');
+      const realWrap = document.getElementById('realGoogleBtnContainer');
+      realWrap.classList.remove('hidden');
+
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          state.idToken = response.credential;
+          localStorage.setItem('tka_lead_id_token', state.idToken);
+          if (IS_LIVE_API) {
+            fetchFromAppsScript(true);
+          } else {
+            try {
+              const payload = JSON.parse(atob(response.credential.split('.')[1]));
+              simulateGoogleLogin(payload.email || '');
+            } catch (e) {
+              showToast('Gagal memverifikasi token Google');
+            }
+          }
+        }
+      });
+
+      google.accounts.id.renderButton(realWrap, {
+        theme: 'outline',
+        size: 'medium',
+        text: 'signin_with',
+        shape: 'pill'
+      });
+    }
+
+    function handleLeadLoginClick() {
+      document.getElementById('googleModal').classList.remove('hidden');
+      document.getElementById('googleModal').classList.add('flex');
+    }
+
+    function closeGoogleLoginModal() {
+      document.getElementById('googleModal').classList.add('hidden');
+      document.getElementById('googleModal').classList.remove('flex');
+    }
+
+    function simulateGoogleLogin(email) {
+      closeGoogleLoginModal();
+      if (String(email).toLowerCase() === WHITELIST_LEAD) {
+        state.isLead = true;
+        state.leadEmail = WHITELIST_LEAD;
+        syncLeadHeaderUI();
+        recordActivityLog({
+          actor: WHITELIST_LEAD,
+          role: 'Lead GD',
+          target: 'SYSTEM • AUTH',
+          action: 'Lead Login',
+          detail: 'Sesi Lead GD aktif → Kolom M & Lead Room terbuka'
+        });
+        renderWorkspace();
+        if (state.editingRowNumber) openTaskDrawer(state.editingRowNumber);
+        showToast('👑 Login berhasil: Kolom M & Tab Lead Room terbuka');
+      } else {
+        recordActivityLog({
+          actor: email,
+          role: 'Guest',
+          target: 'SYSTEM • AUTH',
+          action: 'Login Rejected',
+          detail: `Percobaan akses Lead ditolak untuk ${email}`
+        });
+        showToast(`Akses ditolak: Hanya ${WHITELIST_LEAD} yang memiliki akses Lead GD`);
+      }
+    }
+
+    function logoutLead() {
+      state.isLead = false;
+      state.leadEmail = '';
+      state.idToken = '';
+      localStorage.removeItem('tka_lead_id_token');
+      if (state.viewMode === 'lead_room') {
+        state.viewMode = 'list';
+      }
+      syncLeadHeaderUI();
+      setViewMode(state.viewMode);
+      if (state.editingRowNumber) openTaskDrawer(state.editingRowNumber);
+      showToast('Keluar dari sesi Lead GD');
+    }
+
+    function syncLeadHeaderUI() {
+      const loginBtn = document.getElementById('leadLoginBtn');
+      const realWrap = document.getElementById('realGoogleBtnContainer');
+      const activeBadge = document.getElementById('leadActiveBadge');
+      const leadRoomTab = document.getElementById('btnViewLeadRoom');
+
+      if (state.isLead) {
+        loginBtn.classList.add('hidden');
+        realWrap.classList.add('hidden');
+        activeBadge.classList.remove('hidden');
+        activeBadge.classList.add('flex');
+        leadRoomTab.classList.remove('hidden');
+        leadRoomTab.classList.add('flex');
+      } else {
+        if (HAS_GOOGLE_CLIENT) {
+          realWrap.classList.remove('hidden');
+        } else {
+          loginBtn.classList.remove('hidden');
+        }
+        activeBadge.classList.add('hidden');
+        activeBadge.classList.remove('flex');
+        leadRoomTab.classList.add('hidden');
+        leadRoomTab.classList.remove('flex');
+      }
+    }
+
+    // ============================================================================
+    // 7. LIVE GOOGLE APPS SCRIPT SYNC
+    // ============================================================================
+    async function fetchFromAppsScript(showNotif = false) {
+      try {
+        document.getElementById('syncStatusText').innerText = 'Menyinkronkan Sheet...';
+        const url = new URL(APPS_SCRIPT_URL);
+        if (state.activeMonth) url.searchParams.set('sheet', state.activeMonth);
+        if (state.idToken) url.searchParams.set('idToken', state.idToken);
+
+        const res = await fetch(url.toString());
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Gagal memuat data Sheet');
+
+        state.tabs = data.tabs || [];
+        state.activeMonth = data.activeTab || state.activeMonth;
+        sheetDatabase[state.activeMonth] = data.tasks || [];
+        state.isLead = Boolean(data.isLead);
+        state.leadEmail = data.leadEmail || '';
+
+        // Auto-sync dynamic Brand & PIC registries + any new values from Sheet rows
+        ensureDynamicEntitiesSynced(data.tasks || [], data.config || null);
+
+        if (Array.isArray(data.logs) && data.logs.length) {
+          activityLogs = data.logs;
+        }
+
+        syncLeadHeaderUI();
+        refreshAllDynamicControls();
+        renderMonthDropdown();
+        updateLogBadge();
+        renderWorkspace();
+
+        const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('syncStatusText').innerText = `Live Sheet • Synced ${timeStr}`;
+        if (showNotif) showToast(`Data & warna box tab ${state.activeMonth} tersinkron`);
+      } catch (err) {
+        document.getElementById('syncStatusText').innerText = 'Koneksi Apps Script bermasalah';
+        console.error(err);
+      }
+    }
+
+    async function postToAppsScript(payload) {
+      if (!IS_LIVE_API) return { ok: true };
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, idToken: state.idToken })
+      });
+      return await res.json();
+    }
+
+    function manualSync() {
+      if (IS_LIVE_API) {
+        fetchFromAppsScript(true);
+      } else {
+        ensureDynamicEntitiesSynced(sheetDatabase[state.activeMonth] || []);
+        const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('syncStatusText').innerText = `Two-Way Sheet Sync • Checked ${timeStr}`;
+        showToast(`Sinkronisasi tab ${state.activeMonth} (${brandRegistry.length} Brand, ${picRegistry.length} PIC) aman`);
+      }
+    }
+
+    // ============================================================================
+    // 8. DYNAMIC BRAND & PIC MANAGER MODAL (ADD, EDIT COLOR, DELETE, SYNC)
+    // ============================================================================
+    function openConfigModal(initialTab = 'brand') {
+      state.pendingDeleteEntity = null;
+      document.getElementById('configModal').classList.remove('hidden');
+      document.getElementById('configModal').classList.add('flex');
+      switchConfigTab(initialTab);
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+      document.getElementById('configModal').classList.remove('flex');
+      resetEntityForm();
+    }
+
+    function switchConfigTab(tab) {
+      state.configTab = tab;
+      state.pendingDeleteEntity = null;
+      const btnBrand = document.getElementById('tabBtnBrand');
+      const btnPic = document.getElementById('tabBtnPic');
+
+      if (tab === 'brand') {
+        btnBrand.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition';
+        btnPic.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      } else {
+        btnPic.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-2xs transition';
+        btnBrand.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+
+      resetEntityForm();
+      renderEntityListInModal();
+    }
+
+    function resetEntityForm() {
+      state.editingEntityOriginalName = null;
+      const isBrand = state.configTab === 'brand';
+      document.getElementById('configFormTitle').innerText = isBrand ? 'Tambah Brand Baru' : 'Tambah PIC GD Baru';
+      document.getElementById('entityNameLabel').innerText = isBrand ? 'Nama Brand' : 'Nama PIC GD';
+      document.getElementById('entityNameInput').placeholder = isBrand ? 'Contoh: La Maison' : 'Contoh: Satrio';
+      document.getElementById('entityNameInput').value = '';
+
+      const defaultBg = isBrand ? '#0d9488' : '#e0f2fe';
+      const defaultTxt = isBrand ? '#ffffff' : '#075985';
+
+      document.getElementById('entityBgPicker').value = defaultBg;
+      document.getElementById('entityBgHex').value = defaultBg;
+      document.getElementById('entityTextPicker').value = defaultTxt;
+      document.getElementById('entityTextHex').value = defaultTxt;
+
+      document.getElementById('cancelEditEntityBtn').classList.add('hidden');
+      document.getElementById('saveEntityBtn').innerText = '+ Simpan & Sync Sheet';
+      updateLivePillPreview();
+    }
+
+    function syncHexFromPicker(type) {
+      if (type === 'bg') {
+        const val = document.getElementById('entityBgPicker').value;
+        document.getElementById('entityBgHex').value = val;
+      } else {
+        const val = document.getElementById('entityTextPicker').value;
+        document.getElementById('entityTextHex').value = val;
+      }
+      updateLivePillPreview();
+    }
+
+    function syncPickerFromHex(type) {
+      if (type === 'bg') {
+        const val = document.getElementById('entityBgHex').value.trim();
+        if (/^#[0-9A-Fa-f]{6}$/.test(val)) document.getElementById('entityBgPicker').value = val;
+      } else {
+        const val = document.getElementById('entityTextHex').value.trim();
+        if (/^#[0-9A-Fa-f]{6}$/.test(val)) document.getElementById('entityTextPicker').value = val;
+      }
+      updateLivePillPreview();
+    }
+
+    function autoContrastText() {
+      const bg = document.getElementById('entityBgPicker').value;
+      const contrast = getAutoContrastColor(bg);
+      document.getElementById('entityTextPicker').value = contrast;
+      document.getElementById('entityTextHex').value = contrast;
+      updateLivePillPreview();
+    }
+
+    function updateLivePillPreview() {
+      const rawName = document.getElementById('entityNameInput').value.trim() || (state.configTab === 'brand' ? 'Nama Brand' : 'Nama PIC');
+      const bg = document.getElementById('entityBgPicker').value;
+      const txt = document.getElementById('entityTextPicker').value;
+      const preview = document.getElementById('entityLivePreview');
+      preview.style.backgroundColor = bg;
+      preview.style.color = txt;
+      preview.innerText = rawName;
+    }
+
+    function startEditEntity(name) {
+      const list = state.configTab === 'brand' ? brandRegistry : picRegistry;
+      const item = list.find(x => x.name === name);
+      if (!item) return;
+
+      state.editingEntityOriginalName = item.name;
+      document.getElementById('configFormTitle').innerText = `Edit ${state.configTab === 'brand' ? 'Brand' : 'PIC'}: ${item.name}`;
+      document.getElementById('entityNameInput').value = item.name;
+      document.getElementById('entityBgPicker').value = item.bgColor;
+      document.getElementById('entityBgHex').value = item.bgColor;
+      document.getElementById('entityTextPicker').value = item.textColor;
+      document.getElementById('entityTextHex').value = item.textColor;
+
+      document.getElementById('cancelEditEntityBtn').classList.remove('hidden');
+      document.getElementById('saveEntityBtn').innerText = 'Update & Sync Sheet';
+      updateLivePillPreview();
+    }
+
+    async function saveEntityConfig() {
+      const name = document.getElementById('entityNameInput').value.trim();
+      const bgColor = document.getElementById('entityBgPicker').value;
+      const textColor = document.getElementById('entityTextPicker').value;
+      if (!name) {
+        showToast('Nama tidak boleh kosong');
+        return;
+      }
+
+      const isBrand = state.configTab === 'brand';
+      const registry = isBrand ? brandRegistry : picRegistry;
+      const labelType = isBrand ? 'Brand' : 'PIC GD';
+
+      if (state.editingEntityOriginalName) {
+        // Update existing
+        const idx = registry.findIndex(x => x.name === state.editingEntityOriginalName);
+        if (idx !== -1) {
+          const old = { ...registry[idx] };
+          registry[idx] = { name, bgColor, textColor };
+
+          // Propagate rename across tasks so existing rows stay consistent
+          if (old.name !== name) {
+            Object.values(sheetDatabase).forEach(monthRows => {
+              monthRows.forEach(r => {
+                if (isBrand && r.brand === old.name) r.brand = name;
+                if (!isBrand && r.pic === old.name) r.pic = name;
+              });
+            });
+          }
+
+          recordActivityLog({
+            actor: state.isLead ? WHITELIST_LEAD : 'Tim GD (Config)',
+            role: state.isLead ? 'Lead GD' : 'PIC GD',
+            target: `CONFIG • ${labelType.toUpperCase()}`,
+            action: `${labelType} Updated`,
+            detail: `${old.name} (${old.bgColor}) → ${name} (${bgColor})`
+          });
+        }
+      } else {
+        // Check duplicate
+        if (registry.some(x => x.name.toLowerCase() === name.toLowerCase())) {
+          showToast(`${labelType} "${name}" sudah terdaftar`);
+          return;
+        }
+        registry.push({ name, bgColor, textColor });
+        recordActivityLog({
+          actor: state.isLead ? WHITELIST_LEAD : 'Tim GD (Config)',
+          role: state.isLead ? 'Lead GD' : 'PIC GD',
+          target: `CONFIG • ${labelType.toUpperCase()}`,
+          action: `${labelType} Added`,
+          detail: `Menambahkan ${labelType} baru: "${name}" (BG ${bgColor}, Text ${textColor})`
+        });
+      }
+
+      refreshAllDynamicControls();
+      renderEntityListInModal();
+      renderWorkspace();
+      resetEntityForm();
+
+      await postToAppsScript({
+        action: 'updateConfig',
+        brands: brandRegistry,
+        pics: picRegistry
+      });
+
+      showToast(`${labelType} "${name}" berhasil disimpan & disinkronkan`);
+    }
+
+    function requestDeleteEntity(name) {
+      state.pendingDeleteEntity = name;
+      renderEntityListInModal();
+    }
+
+    function cancelDeleteEntity() {
+      state.pendingDeleteEntity = null;
+      renderEntityListInModal();
+    }
+
+    async function confirmDeleteEntity(name) {
+      const isBrand = state.configTab === 'brand';
+      const labelType = isBrand ? 'Brand' : 'PIC GD';
+
+      if (isBrand) {
+        brandRegistry = brandRegistry.filter(b => b.name !== name);
+        if (state.brandFilter === name) state.brandFilter = 'ALL';
+      } else {
+        picRegistry = picRegistry.filter(p => p.name !== name);
+        if (state.picFilter === name) state.picFilter = 'ALL';
+        // Clear deleted PIC from unassigned perspective if needed? Keep historical or set empty on active:
+        Object.values(sheetDatabase).forEach(rows => {
+          rows.forEach(r => { if (r.pic === name) r.pic = ''; });
+        });
+      }
+
+      state.pendingDeleteEntity = null;
+      recordActivityLog({
+        actor: state.isLead ? WHITELIST_LEAD : 'Tim GD (Config)',
+        role: state.isLead ? 'Lead GD' : 'PIC GD',
+        target: `CONFIG • ${labelType.toUpperCase()}`,
+        action: `${labelType} Deleted`,
+        detail: `Menghapus ${labelType}: "${name}" dari daftar aktif`
+      });
+
+      refreshAllDynamicControls();
+      renderEntityListInModal();
+      renderWorkspace();
+
+      await postToAppsScript({
+        action: 'updateConfig',
+        brands: brandRegistry,
+        pics: picRegistry
+      });
+
+      showToast(`${labelType} "${name}" dihapus & disinkronkan`);
+    }
+
+    async function syncConfigFromSheet() {
+      if (IS_LIVE_API) {
+        await fetchFromAppsScript(true);
+        renderEntityListInModal();
+        return;
+      }
+      // In Preview Mode, scan all sheet rows & log synchronization check
+      Object.values(sheetDatabase).forEach(rows => ensureDynamicEntitiesSynced(rows));
+      recordActivityLog({
+        actor: state.isLead ? WHITELIST_LEAD : 'Tim GD (Web)',
+        role: state.isLead ? 'Lead GD' : 'PIC GD',
+        target: 'SHEET • VALIDATION',
+        action: 'Config Synced',
+        detail: `Sinkronisasi daftar & warna box dengan Google Sheets (${brandRegistry.length} Brand, ${picRegistry.length} PIC)`
+      });
+      refreshAllDynamicControls();
+      renderEntityListInModal();
+      renderWorkspace();
+      showToast('Daftar Brand, PIC & warna box sudah sinkron dengan Sheet');
+    }
+
+    function renderEntityListInModal() {
+      const isBrand = state.configTab === 'brand';
+      const list = isBrand ? brandRegistry : picRegistry;
+      const monthTasks = sheetDatabase[state.activeMonth] || [];
+
+      document.getElementById('entityListHeading').innerText = isBrand
+        ? `Daftar Brand Aktif (${list.length})`
+        : `Daftar PIC GD Aktif (${list.length})`;
+
+      const grid = document.getElementById('entityItemsGrid');
+      grid.innerHTML = list.map(item => {
+        const count = monthTasks.filter(t => isBrand ? t.brand === item.name : t.pic === item.name).length;
+        const isConfirmingDelete = state.pendingDeleteEntity === item.name;
+
+        const actionControls = isConfirmingDelete
+          ? `<div class="flex items-center gap-1">
+               <button onclick="confirmDeleteEntity('${escapeAttr(item.name)}')" class="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">Ya, Hapus</button>
+               <button onclick="cancelDeleteEntity()" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-semibold">Batal</button>
+             </div>`
+          : `<div class="flex items-center gap-1">
+               <button onclick="startEditEntity('${escapeAttr(item.name)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">Edit</button>
+               <button onclick="requestDeleteEntity('${escapeAttr(item.name)}')" class="px-2 py-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 text-[11px] font-semibold transition">Hapus</button>
+             </div>`;
+
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-bold truncate shadow-2xs" style="background-color:${item.bgColor}; color:${item.textColor};">
+                ${escapeHtml(item.name)}
+              </span>
+              <span class="text-[11px] font-mono text-slate-400 shrink-0">${count} req</span>
+            </div>
+            ${actionControls}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ============================================================================
+    // 9. DATA LOG RECORDER & CSV EXPORT
+    // ============================================================================
+    function nowWIBFormatted() {
+      const d = new Date();
+      const datePart = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      const timePart = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      return `${datePart}, ${timePart} WIB`;
+    }
+
+    function recordActivityLog({ actor, role, target, action, detail }) {
+      const nextId = activityLogs.length ? Math.max(...activityLogs.map(l => l.id || 0)) + 1 : 1;
+      activityLogs.unshift({
+        id: nextId,
+        timestamp: nowWIBFormatted(),
+        actor: actor || (state.isLead ? WHITELIST_LEAD : 'Tim GD (Web)'),
+        role: role || (state.isLead ? 'Lead GD' : 'PIC GD'),
+        target: target || state.activeMonth,
+        action,
+        detail
+      });
+      updateLogBadge();
+    }
+
+    function updateLogBadge() {
+      const badge = document.getElementById('logCountBadge');
+      if (badge) badge.innerText = activityLogs.length;
+    }
+
+    function exportLogsToCSV() {
+      if (!state.isLead) return;
+      const headers = ['Timestamp', 'Actor', 'Role', 'Target', 'Action', 'Old -> New Details'];
+      const rows = activityLogs.map(l => [l.timestamp, l.actor, l.role, l.target, l.action, l.detail]);
+      const csv = [headers, ...rows]
+        .map(r => r.map(c => `"${String(c || '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `TKA_Audit_DataLog_${state.activeMonth}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('CSV Data Log berhasil diunduh');
+    }
+
+    // ============================================================================
+    // 10. NAVIGATION, FILTERS & VIEW RENDERING (LIST / GRID / KANBAN / LEAD ROOM)
+    // ============================================================================
+    function renderMonthDropdown() {
+      const sel = document.getElementById('monthSelect');
+      const months = IS_LIVE_API ? state.tabs : Object.keys(sheetDatabase);
+      sel.innerHTML = months.map(m =>
+        `<option value="${escapeAttr(m)}" ${m === state.activeMonth ? 'selected' : ''}>${escapeHtml(m)}</option>`
+      ).join('');
+      const kpiLabel = document.getElementById('kpiMonthLabel');
+      if (kpiLabel) kpiLabel.innerText = state.activeMonth;
+    }
+
+    function handleMonthChange() {
+      state.activeMonth = document.getElementById('monthSelect').value;
+      document.getElementById('kpiMonthLabel').innerText = state.activeMonth;
+      if (IS_LIVE_API) {
+        fetchFromAppsScript(true);
+      } else {
+        renderWorkspace();
+        showToast(`Berpindah ke tab bulan ${state.activeMonth}`);
+      }
+    }
+
+    function setPicFilter(pic) {
+      state.picFilter = pic;
+      refreshAllDynamicControls();
+      renderWorkspace();
+    }
+
+    function handleBrandDropdownChange(brandVal) {
+      state.brandFilter = brandVal;
+      refreshAllDynamicControls();
+      renderWorkspace();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderWorkspace();
+    }
+
+    function setViewMode(mode) {
+      if (mode === 'lead_room' && !state.isLead) {
+        handleLeadLoginClick();
+        return;
+      }
+      state.viewMode = mode;
+
+      const navButtons = {
+        list: document.getElementById('btnViewList'),
+        grid: document.getElementById('btnViewGrid'),
+        kanban: document.getElementById('btnViewKanban'),
+        lead_room: document.getElementById('btnViewLeadRoom')
+      };
+
+      Object.keys(navButtons).forEach(k => {
+        const btn = navButtons[k];
+        if (!btn || btn.classList.contains('hidden')) return;
+        if (k === mode) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs transition flex items-center gap-1.5';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5';
+        }
+      });
+
+      const stdControls = document.getElementById('standardWorkspaceControls');
+      const kanbanBanner = document.getElementById('kanbanHelperBanner');
+
+      if (mode === 'lead_room') {
+        stdControls.classList.add('hidden');
+      } else {
+        stdControls.classList.remove('hidden');
+        if (mode === 'kanban') {
+          kanbanBanner.classList.remove('hidden');
+          kanbanBanner.classList.add('flex');
+        } else {
+          kanbanBanner.classList.add('hidden');
+          kanbanBanner.classList.remove('flex');
+        }
+      }
+
+      renderWorkspace();
+    }
+
+    function getFilteredTasks() {
+      const tasks = sheetDatabase[state.activeMonth] || [];
+      const statusVal = document.getElementById('statusFilter').value;
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+      return tasks.filter(t => {
+        const code = `ROW ${t.rowNumber}`;
+        if (state.picFilter === 'UNASSIGNED' && t.pic !== '') return false;
+        if (state.picFilter !== 'ALL' && state.picFilter !== 'UNASSIGNED' && t.pic.toLowerCase() !== state.picFilter.toLowerCase()) return false;
+        if (state.brandFilter !== 'ALL' && t.brand.toLowerCase() !== state.brandFilter.toLowerCase()) return false;
+        if (statusVal === 'ACTIVE_ONLY' && (t.status === 'FINISH' || t.status === 'CANCELED')) return false;
+        if (statusVal !== 'ALL' && statusVal !== 'ACTIVE_ONLY' && t.status !== statusVal) return false;
+        if (query) {
+          const hay = `${code} ${t.brand} ${t.brief} ${t.reporter} ${t.pic} ${t.status}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+    }
+
+    function updateKPIs() {
+      const allMonthTasks = sheetDatabase[state.activeMonth] || [];
+      const total = allMonthTasks.length;
+      const active = allMonthTasks.filter(t => ['ON GOING', 'DESIGN SCHEDULED', 'WAITING RESPONSE', 'USER INTERVIEW'].includes(t.status)).length;
+      const review = allMonthTasks.filter(t => ['USER CHECK', 'REVISION', 'APPROVAL', 'LINK DELIVERY', 'ON HOLD'].includes(t.status)).length;
+      const finish = allMonthTasks.filter(t => t.status === 'FINISH').length;
+
+      document.getElementById('statTotal').innerText = total;
+      document.getElementById('statActive').innerText = active;
+      document.getElementById('statReview').innerText = review;
+      document.getElementById('statFinish').innerText = finish;
+    }
+
+    function renderWorkspace() {
+      updateKPIs();
+      const container = document.getElementById('workspaceContainer');
+
+      if (state.viewMode === 'lead_room' && state.isLead) {
+        container.innerHTML = buildLeadRoomHTML();
+        return;
+      }
+
+      const filtered = getFilteredTasks();
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="surface-card rounded-3xl py-16 px-4 text-center space-y-2">
+            <p class="text-sm font-semibold text-slate-700">Tidak ada project yang cocok di tab ${escapeHtml(state.activeMonth)}</p>
+            <p class="text-xs text-slate-400">Reset filter Brand/PIC di atas atau tambahkan baris request baru dari Sheet.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.viewMode === 'list') {
+        container.innerHTML = buildListViewHTML(filtered);
+      } else if (state.viewMode === 'grid') {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${filtered.map(t => buildCardHTML(t, false)).join('')}
+          </div>
+        `;
+      } else if (state.viewMode === 'kanban') {
+        const kanbanStages = [
+          { title: 'Queue & Scheduled', defaultStatus: 'DESIGN SCHEDULED', statuses: ['WAITING RESPONSE', 'USER INTERVIEW', 'DESIGN SCHEDULED'] },
+          { title: 'In Progress', defaultStatus: 'ON GOING', statuses: ['ON GOING', 'ON HOLD'] },
+          { title: 'Review & Delivery', defaultStatus: 'USER CHECK', statuses: ['APPROVAL', 'USER CHECK', 'REVISION', 'LINK DELIVERY'] },
+          { title: 'Completed', defaultStatus: 'FINISH', statuses: ['FINISH', 'CANCELED'] }
+        ];
+
+        container.innerHTML = `
+          <div class="flex gap-4 overflow-x-auto pb-4 items-start">
+            ${kanbanStages.map(stage => {
+              const items = filtered.filter(t => stage.statuses.includes(t.status));
+              return `
+                <div
+                  ondragover="handleKanbanDragOver(event)"
+                  ondragleave="handleKanbanDragLeave(event)"
+                  ondrop="handleKanbanDrop(event, '${stage.defaultStatus}')"
+                  class="kanban-dropzone min-w-[300px] w-[300px] sm:min-w-[325px] sm:w-1/4 shrink-0 bg-slate-100/85 border border-slate-200 rounded-2xl p-3.5 space-y-3 transition-colors"
+                >
+                  <div class="flex items-center justify-between px-1">
+                    <div>
+                      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">${stage.title}</h3>
+                      <p class="text-[10px] text-slate-400 mt-0.5">Drop → ${stage.defaultStatus}</p>
+                    </div>
+                    <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">${items.length}</span>
+                  </div>
+                  <div class="space-y-2.5 min-h-[150px]">
+                    ${items.length ? items.map(t => buildCardHTML(t, true)).join('') : `<div class="border border-dashed border-slate-300/80 bg-white/60 rounded-xl text-[11px] text-slate-400 text-center py-8">Geser kartu ke sini</div>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    // ============================================================================
+    // 11. LIST VIEW (WITH BRAND LEFT ACCENT BAR & COLORED INLINE SELECTORS)
+    // ============================================================================
+    function buildListViewHTML(tasks) {
+      const leadHeader = state.isLead
+        ? `<th class="py-3 px-3 text-left text-[11px] font-bold uppercase tracking-wider text-amber-900 bg-amber-50/60">Kolom M (Lead Notes)</th>`
+        : '';
+
+      const rowsHTML = tasks.map(task => {
+        const code = `ROW ${task.rowNumber}`;
+        const isDone = task.status === 'FINISH';
+        const brandSt = getBrandStyle(task.brand);
+        const picSt = getPicStyle(task.pic);
+        const statusSt = getStatusStyle(task.status);
+
+        const prioBadge = task.priority === 'Highest'
+          ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Highest</span>`
+          : task.priority === 'Medium'
+          ? `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Medium</span>`
+          : `<span class="inline-flex items-center gap-1 text-[11px] text-slate-400">Low</span>`;
+
+        const picOptions = `<option value="" ${!task.pic ? 'selected' : ''} style="background:#ffffff;color:#be123c;">Unassigned</option>` +
+          picRegistry.map(p => `<option value="${escapeAttr(p.name)}" ${task.pic === p.name ? 'selected' : ''} style="background:#ffffff;color:#0f172a;">${escapeHtml(p.name)}</option>`).join('');
+
+        const statusOptions = statusRegistry.map(s =>
+          `<option value="${escapeAttr(s.name)}" ${task.status === s.name ? 'selected' : ''} style="background:#ffffff;color:#0f172a;">${escapeHtml(s.name)}</option>`
+        ).join('');
+
+        const leadCell = state.isLead
+          ? `<td class="py-3 px-3 max-w-[230px] bg-amber-50/25">
+               ${task.leadNotes
+                 ? `<p class="text-xs font-medium text-amber-950 truncate" title="${escapeHtml(task.leadNotes)}">👑 ${escapeHtml(task.leadNotes)}</p>`
+                 : `<span class="text-[11px] text-slate-400 italic">+ Isi arahan Kolom M</span>`}
+             </td>`
+          : '';
+
+        return `
+          <tr
+            onclick="openTaskDrawer(${task.rowNumber})"
+            class="group border-b border-slate-100 hover:bg-slate-50/95 transition cursor-pointer"
+            style="border-left: 4px solid ${brandSt.bgColor};"
+          >
+            <td class="py-3 pl-3.5 pr-2 w-10" onclick="event.stopPropagation()">
+              <input
+                type="checkbox"
+                ${isDone ? 'checked' : ''}
+                onchange="inlineToggleDone(${task.rowNumber}, this.checked)"
+                class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer accent-slate-900"
+              />
+            </td>
+
+            <td class="py-3 px-2.5 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 font-mono text-[11px] font-bold">${code}</span>
+            </td>
+
+            <td class="py-3 px-2.5 whitespace-nowrap">
+              ${renderBrandPillHTML(task.brand, 'px-2.5 py-1 text-[11px]')}
+            </td>
+
+            <td class="py-3 px-3 min-w-[240px] max-w-[390px]">
+              <p class="text-xs sm:text-[13px] font-semibold ${isDone ? 'line-through text-slate-400' : 'text-slate-900'} truncate" title="${escapeHtml(task.brief)}">
+                ${escapeHtml(task.brief)}
+              </p>
+            </td>
+
+            <td class="py-3 px-2.5 whitespace-nowrap" onclick="event.stopPropagation()">
+              <select
+                onchange="inlineChangePic(${task.rowNumber}, this.value)"
+                class="pill-select px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer focus:outline-none shadow-2xs"
+                style="background-color:${picSt.bgColor}; color:${picSt.textColor};"
+              >
+                ${picOptions}
+              </select>
+            </td>
+
+            <td class="py-3 px-2.5 whitespace-nowrap" onclick="event.stopPropagation()">
+              <select
+                onchange="inlineChangeStatus(${task.rowNumber}, this.value)"
+                class="pill-select px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide cursor-pointer focus:outline-none shadow-2xs"
+                style="background-color:${statusSt.bgColor}; color:${statusSt.textColor};"
+              >
+                ${statusOptions}
+              </select>
+            </td>
+
+            <td class="py-3 px-2.5 whitespace-nowrap">${prioBadge}</td>
+
+            <td class="py-3 px-2.5 whitespace-nowrap text-xs font-medium text-slate-600">${escapeHtml(task.deadline || '-')}</td>
+
+            <td class="py-3 px-2.5 whitespace-nowrap">
+              <div class="flex items-center gap-1">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${task.linkPreview ? 'bg-slate-100 text-slate-700 border border-slate-200' : 'text-slate-300'}">
+                  Prev ${task.linkPreview ? '✓' : '–'}
+                </span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${task.linkFa ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-300'}">
+                  FA ${task.linkFa ? '✓' : '–'}
+                </span>
+              </div>
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap text-[11px] font-bold text-slate-500">${escapeHtml(task.reporter || '-')}</td>
+
+            ${leadCell}
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 pl-3.5 pr-2 w-10">Done</th>
+                  <th class="py-3 px-2.5">Kode</th>
+                  <th class="py-3 px-2.5">Brand Box</th>
+                  <th class="py-3 px-3">Brief / Deliverable</th>
+                  <th class="py-3 px-2.5">PIC Box</th>
+                  <th class="py-3 px-2.5">Status Box</th>
+                  <th class="py-3 px-2.5">Priority</th>
+                  <th class="py-3 px-2.5">Deadline</th>
+                  <th class="py-3 px-2.5">Links</th>
+                  <th class="py-3 px-3">Reporter</th>
+                  ${leadHeader}
+                </tr>
+              </thead>
+              <tbody>${rowsHTML}</tbody>
+            </table>
+          </div>
+          <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>Menampilkan <strong class="text-slate-800">${tasks.length}</strong> baris aktif di tab <strong class="text-slate-800">${escapeHtml(state.activeMonth)}</strong></span>
+            <span>Garis warna kiri baris & box mengikuti warna resmi tiap Brand dan PIC.</span>
+          </div>
+        </div>
+      `;
+    }
+
+    async function inlineToggleDone(rowNumber, checked) {
+      const tasks = sheetDatabase[state.activeMonth] || [];
+      const task = tasks.find(t => t.rowNumber === rowNumber);
+      if (!task) return;
+      const oldStatus = task.status;
+      task.status = checked ? 'FINISH' : 'ON GOING';
+      recordActivityLog({
+        actor: state.isLead ? WHITELIST_LEAD : (task.pic || 'Tim GD'),
+        role: state.isLead ? 'Lead GD' : 'PIC GD',
+        target: `${state.activeMonth} • ROW ${rowNumber}`,
+        action: 'Checkbox Toggled',
+        detail: `Status: ${oldStatus} → ${task.status}`
+      });
+      renderWorkspace();
+      await postToAppsScript({
+        action: 'updateTask',
+        sheet: state.activeMonth,
+        rowNumber,
+        status: task.status,
+        actor: task.pic || 'Tim GD'
+      });
+      showToast(`ROW ${rowNumber} → ${task.status}`);
+    }
+
+    async function inlineChangePic(rowNumber, newPic) {
+      const tasks = sheetDatabase[state.activeMonth] || [];
+      const task = tasks.find(t => t.rowNumber === rowNumber);
+      if (!task) return;
+      const oldPic = task.pic || 'Unassigned';
+      task.pic = newPic;
+      recordActivityLog({
+        actor: state.isLead ? WHITELIST_LEAD : (newPic || 'Tim GD'),
+        role: state.isLead ? 'Lead GD' : 'PIC GD',
+        target: `${state.activeMonth} • ROW ${rowNumber}`,
+        action: 'PIC Changed',
+        detail: `PIC GD: ${oldPic} → ${newPic || 'Unassigned'}`
+      });
+      renderWorkspace();
+      await postToAppsScript({
+        action: 'updateTask',
+        sheet: state.activeMonth,
+        rowNumber,
+        pic: newPic,
+        actor: newPic || 'Tim GD'
+      });
+      showToast(`ROW ${rowNumber} → PIC: ${newPic || 'Unassigned'}`);
+    }
+
+    async function inlineChangeStatus(rowNumber, newStatus) {
+      const tasks = sheetDatabase[state.activeMonth] || [];
+      const task = tasks.find(t => t.rowNumber === rowNumber);
+      if (!task) return;
+      const oldStatus = task.status;
+      task.status = newStatus;
+      recordActivityLog({
+        actor: state.isLead ? WHITELIST_LEAD : (task.pic || 'Tim GD'),
+        role: state.isLead ? 'Lead GD' : 'PIC GD',
+        target: `${state.activeMonth} • ROW ${rowNumber}`,
+        action: 'Status Changed',
+        detail: `Status: ${oldStatus} → ${newStatus}`
+      });
+      renderWorkspace();
+      await postToAppsScript({
+        action: 'updateTask',
+        sheet: state.activeMonth,
+        rowNumber,
+        status: newStatus,
+        actor: task.pic || 'Tim GD'
+      });
+      showToast(`ROW ${rowNumber} → Status: ${newStatus}`);
+    }
+
+    // ============================================================================
+    // 12. GRID & KANBAN CARDS (WITH BRAND COLORED ACCENT BORDER & PILL BOXES)
+    // ============================================================================
+    function buildCardHTML(task, draggable = false) {
+      const code = `ROW ${task.rowNumber}`;
+      const brandSt = getBrandStyle(task.brand);
+
+      const leadFooter = (state.isLead && task.leadNotes)
+        ? `<div class="mt-3 pt-2.5 border-t border-amber-200/80 bg-amber-50/50 -mx-4 -mb-4 px-4 py-2.5 rounded-b-2xl text-[11px] text-amber-950 font-medium flex items-start gap-1.5">
+             <span class="shrink-0">👑</span>
+             <span class="line-clamp-2">${escapeHtml(task.leadNotes)}</span>
+           </div>`
+        : '';
+
+      const dragAttrs = draggable
+        ? `draggable="true" ondragstart="handleCardDragStart(event, ${task.rowNumber})" ondragend="handleCardDragEnd(event)"`
+        : '';
+
+      return `
+        <article
+          ${dragAttrs}
+          onclick="openTaskDrawer(${task.rowNumber})"
+          class="surface-card surface-card-interactive ${draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} rounded-2xl p-4 flex flex-col justify-between overflow-hidden"
+          style="border-top: 4px solid ${brandSt.bgColor};"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 font-mono text-[11px] font-bold">${code}</span>
+                ${renderBrandPillHTML(task.brand, 'px-2.5 py-0.5 text-[11px]')}
+              </div>
+              ${renderStatusPillHTML(task.status, 'px-2.5 py-0.5 text-[10px]')}
+            </div>
+
+            <h4 class="text-sm font-semibold text-slate-900 leading-snug line-clamp-2">
+              ${escapeHtml(task.brief)}
+            </h4>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            ${renderPicPillHTML(task.pic, 'px-2.5 py-1 text-[11px]')}
+            <span class="text-[11px] text-slate-500 shrink-0">DL: <strong class="text-slate-800">${escapeHtml(task.deadline || '-')}</strong></span>
+          </div>
+          ${leadFooter}
+        </article>
+      `;
+    }
+
+    function handleCardDragStart(event, rowNumber) {
+      state.draggedRowNumber = rowNumber;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', String(rowNumber));
+      setTimeout(() => { if (event.target) event.target.classList.add('dragging-card'); }, 0);
+    }
+
+    function handleCardDragEnd(event) {
+      if (event.target) event.target.classList.remove('dragging-card');
+      document.querySelectorAll('.kanban-dropzone').forEach(el => el.classList.remove('drag-over'));
+    }
+
+    function handleKanbanDragOver(event) {
+      event.preventDefault();
+      event.currentTarget.classList.add('drag-over');
+    }
+
+    function handleKanbanDragLeave(event) {
+      event.currentTarget.classList.remove('drag-over');
+    }
+
+    async function handleKanbanDrop(event, targetStatus) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('drag-over');
+      const rowNum = Number(event.dataTransfer.getData('text/plain') || state.draggedRowNumber);
+      state.draggedRowNumber = null;
+      if (!rowNum) return;
+
+      const tasks = sheetDatabase[state.activeMonth] || [];
+      const task = tasks.find(t => t.rowNumber === rowNum);
+      if (!task || task.status === targetStatus) return;
+
+      const oldStatus = task.status;
+      task.status = targetStatus;
+      recordActivityLog({
+        actor: state.isLead ? WHITELIST_LEAD : (task.pic || 'Tim GD'),
+        role: state.isLead ? 'Lead GD' : 'PIC GD',
+        target: `${state.activeMonth} • ROW ${rowNum}`,
+        action: 'Kanban Drag-Drop',
+        detail: `Status: ${oldStatus} → ${targetStatus} (${task.brand})`
+      });
+      renderWorkspace();
+      await postToAppsScript({
+        action: 'updateTask',
+        sheet: state.activeMonth,
+        rowNumber: rowNum,
+        status: targetStatus,
+        actor: task.pic || 'Tim GD'
+      });
+      showToast(`ROW ${rowNum} dipindahkan ke ${targetStatus}`);
+    }
+
+    // ============================================================================
+    // 13. LEAD GD ROOM & REAL-TIME AUDIT DATA LOG
+    // ============================================================================
+    function buildLeadRoomHTML() {
+      const monthTasks = sheetDatabase[state.activeMonth] || [];
+      const totalMonth = monthTasks.length || 1;
+      const unassignedCount = monthTasks.filter(t => !t.pic && t.status !== 'FINISH' && t.status !== 'CANCELED').length;
+
+      // 1. Team Workload Breakdown per PIC (with PIC's Colored Box & Progress Bar)
+      const picBreakdownHTML = picRegistry.map(p => {
+        const mine = monthTasks.filter(t => t.pic.toLowerCase() === p.name.toLowerCase());
+        const activeCount = mine.filter(t => ['WAITING RESPONSE', 'USER INTERVIEW', 'DESIGN SCHEDULED', 'ON GOING'].includes(t.status)).length;
+        const reviewCount = mine.filter(t => ['ON HOLD', 'APPROVAL', 'USER CHECK', 'REVISION', 'LINK DELIVERY'].includes(t.status)).length;
+        const doneCount = mine.filter(t => t.status === 'FINISH').length;
+        const pct = mine.length ? Math.round((doneCount / mine.length) * 100) : 0;
+
+        return `
+          <div class="surface-card rounded-2xl p-4 space-y-3" style="border-top: 4px solid ${p.bgColor};">
+            <div class="flex items-center justify-between">
+              ${renderPicPillHTML(p.name, 'px-3 py-1 text-xs')}
+              <span class="font-mono text-xs font-bold text-slate-700">${mine.length} Project</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2 border border-slate-100">
+              <div>
+                <p class="text-[10px] text-slate-400 font-semibold">Active</p>
+                <p class="text-sm font-bold text-slate-800">${activeCount}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400 font-semibold">Review</p>
+                <p class="text-sm font-bold text-amber-600">${reviewCount}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-400 font-semibold">Finish</p>
+                <p class="text-sm font-bold text-emerald-600">${doneCount}</p>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-500 mb-1">
+                <span>Completion Rate</span>
+                <span class="font-mono font-bold text-slate-800">${pct}%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background-color:${p.textColor};"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Brand Request Breakdown (with each Brand's Colored Box)
+      const brandBreakdownHTML = brandRegistry.map(b => {
+        const bTasks = monthTasks.filter(t => t.brand.toLowerCase() === b.name.toLowerCase());
+        const bDone = bTasks.filter(t => t.status === 'FINISH').length;
+        const sharePct = Math.round((bTasks.length / totalMonth) * 100);
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderBrandPillHTML(b.name, 'px-2.5 py-1 text-[11px]')}
+              <span class="text-[11px] text-slate-500 truncate">${bDone}/${bTasks.length} selesai</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden hidden sm:block">
+                <div class="h-full rounded-full" style="width:${sharePct}%; background-color:${b.bgColor};"></div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-xs font-bold">${bTasks.length}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. Filter Audit Data Logs
+      const uniqueActions = Array.from(new Set(activityLogs.map(l => l.action)));
+      const uniqueActors = Array.from(new Set(activityLogs.map(l => l.actor)));
+
+      const filteredLogs = activityLogs.filter(log => {
+        if (state.logActionFilter !== 'ALL' && log.action !== state.logActionFilter) return false;
+        if (state.logActorFilter !== 'ALL' && log.actor !== state.logActorFilter) return false;
+        if (state.logSearchQuery) {
+          const q = state.logSearchQuery.toLowerCase();
+          const hay = `${log.timestamp} ${log.actor} ${log.target} ${log.action} ${log.detail}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const logRowsHTML = filteredLogs.length
+        ? filteredLogs.map(log => {
+            const isLeadAct = log.role === 'Lead GD';
+            const picMatch = picRegistry.find(p => p.name.toLowerCase() === String(log.actor).toLowerCase());
+            const actorBadge = isLeadAct
+              ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-950 text-[11px] font-bold">👑 ${escapeHtml(log.actor)}</span>`
+              : picMatch
+              ? renderPicPillHTML(picMatch.name, 'px-2.5 py-0.5 text-[11px]')
+              : `<span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">${escapeHtml(log.actor)}</span>`;
+
+            return `
+              <tr class="border-b border-slate-100 hover:bg-slate-50/80 text-xs">
+                <td class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500">${escapeHtml(log.timestamp)}</td>
+                <td class="py-3 px-3 whitespace-nowrap">${actorBadge}</td>
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-mono text-[11px] font-semibold">${escapeHtml(log.target)}</span>
+                </td>
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isLeadAct ? 'bg-amber-50 text-amber-900 border border-amber-200' : 'bg-indigo-50 text-indigo-800 border border-indigo-200/70'}">
+                    ${escapeHtml(log.action)}
+                  </span>
+                </td>
+                <td class="py-3 px-4 text-slate-700 font-medium">${escapeHtml(log.detail)}</td>
+              </tr>
+            `;
+          }).join('')
+        : `<tr><td colspan="5" class="py-12 text-center text-xs text-slate-400">Tidak ada riwayat Data Log yang sesuai filter.</td></tr>`;
+
+      return `
+        <div class="space-y-6">
+          <!-- Lead Room Banner -->
+          <div class="surface-card rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-l-4 border-l-amber-500">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-950 text-[10px] font-bold uppercase tracking-wider">👑 Lead GD Control Room</span>
+                <span class="text-xs text-slate-400">•</span>
+                <span class="text-xs font-semibold text-slate-600">designtka12@gmail.com</span>
+              </div>
+              <h2 class="text-lg font-bold text-slate-900 mt-1">Team Workload, Brand Analytics & Audit Data Log</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Monitoring aktif tab <strong>${escapeHtml(state.activeMonth)}</strong> (${unassignedCount} request belum ada PIC) serta rekam jejak real-time setiap perubahan baris, status, maupun penambahan Brand/PIC.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="openConfigModal('brand')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 transition">
+                ⚙️ Kelola Brand & PIC
+              </button>
+              <button onclick="exportLogsToCSV()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition">
+                ↓ Export CSV Log
+              </button>
+            </div>
+          </div>
+
+          <!-- Team Workload per PIC -->
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Workload per PIC GD (${escapeHtml(state.activeMonth)})</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              ${picBreakdownHTML}
+            </div>
+          </div>
+
+          <!-- Brand Request Breakdown -->
+          <div class="surface-card rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Distribusi Request per Brand (${escapeHtml(state.activeMonth)})</h3>
+              <button onclick="openConfigModal('brand')" class="text-xs font-semibold text-indigo-600 hover:underline">+ Tambah / Edit Warna Brand</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
+              ${brandBreakdownHTML}
+            </div>
+          </div>
+
+          <!-- Live Data Log / Audit Trail Table -->
+          <div class="surface-card rounded-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Live Data Log & Audit Trail (${filteredLogs.length})</h3>
+                <p class="text-[11px] text-slate-500">Merekam otomatis perubahan Status, PIC, Kolom M, Drag Kanban, Bulan Baru, dan Konfigurasi Brand/PIC.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select onchange="handleLogActorFilter(this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none">
+                  <option value="ALL">Semua Actor</option>
+                  ${uniqueActors.map(ac => `<option value="${escapeAttr(ac)}" ${state.logActorFilter === ac ? 'selected' : ''}>${escapeHtml(ac)}</option>`).join('')}
+                </select>
+
+                <select onchange="handleLogActionFilter(this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none">
+                  <option value="ALL">Semua Jenis Aksi</option>
+                  ${uniqueActions.map(act => `<option value="${escapeAttr(act)}" ${state.logActionFilter === act ? 'selected' : ''}>${escapeHtml(act)}</option>`).join('')}
+                </select>
+
+                <input
+                  type="text"
+                  value="${escapeAttr(state.logSearchQuery)}"
+                  oninput="handleLogSearch(this.value)"
+                  placeholder="Cari ROW 4, Brand, detail..."
+                  class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white w-52"
+                />
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-left">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 px-4">Timestamp</th>
+                    <th class="py-3 px-3">Actor</th>
+                    <th class="py-3 px-3">Target / Baris</th>
+                    <th class="py-3 px-3">Action</th>
+                    <th class="py-3 px-4">Old → New Details</th>
+                  </tr>
+                </thead>
+                <tbody>${logRowsHTML}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleLogActionFilter(val) {
+      state.logActionFilter = val;
+      renderWorkspace();
+    }
+
+    function handleLogActorFilter(val) {
+      state.logActorFilter = val;
+      renderWorkspace();
+    }
+
+    function handleLogSearch(val) {
+      state.logSearchQuery = val;
+      renderWorkspace();
+    }
+
+    // ============================================================================
+    // 14. SLIDE-OVER DETAIL DRAWER LOGIC
+    // ============================================================================
+    function openTaskDrawer(rowNumber) {
+      const tasks = sheetDatabase[state.activeMonth] || [];
+      const task = tasks.find(t => t.rowNumber === rowNumber);
+      if (!task) return;
+
+      state.editingRowNumber = rowNumber;
+      document.getElementById('drawerCode').innerText = `ROW ${task.rowNumber}`;
+      document.getElementById('drawerReporter').innerText = task.reporter || '-';
+      document.getElementById('drawerDeadlineText').innerText = task.deadline || '-';
+      document.getElementById('drawerBriefDisplay').innerText = task.brief || '-';
+
+      document.getElementById('editPicSelect').value = task.pic || '';
+      document.getElementById('editPrioritySelect').value = task.priority || 'Medium';
+      document.getElementById('editStatusSelect').value = statusRegistry.some(s => s.name === task.status) ? task.status : 'WAITING RESPONSE';
+      document.getElementById('editPreviewInput').value = task.linkPreview || '';
+      document.getElementById('editFaInput').value = task.linkFa || '';
+
+      if (state.isLead) {
+        document.getElementById('normalBriefView').classList.add('hidden');
+        document.getElementById('leadMetadataEdit').classList.remove('hidden');
+        document.getElementById('editBrandSelect').value = task.brand;
+        document.getElementById('editDeadlineInput').value = task.deadline || '';
+        document.getElementById('editBriefInput').value = task.brief || '';
+
+        document.getElementById('colMLockedNotice').classList.add('hidden');
+        document.getElementById('colMUnlockedBox').classList.remove('hidden');
+        document.getElementById('editLeadNotesInput').value = task.leadNotes || '';
+      } else {
+        document.getElementById('normalBriefView').classList.remove('hidden');
+        document.getElementById('leadMetadataEdit').classList.add('hidden');
+        document.getElementById('colMLockedNotice').classList.remove('hidden');
+        document.getElementById('colMUnlockedBox').classList.add('hidden');
+      }
+
+      updateDrawerHeaderColors(task.brand);
+      previewDrawerPillColors();
+
+      document.getElementById('drawerBackdrop').classList.remove('hidden');
+      document.getElementById('taskDrawer').classList.remove('translate-x-full');
+    }
+
+    function updateDrawerHeaderColors(brandName) {
+      const bSt = getBrandStyle(brandName);
+      document.getElementById('drawerTopAccent').style.backgroundColor = bSt.bgColor;
+      const bBox = document.getElementById('drawerBrandBox');
+      bBox.innerText = bSt.name;
+      bBox.style.backgroundColor = bSt.bgColor;
+      bBox.style.color = bSt.textColor;
+    }
+
+    function previewDrawerPillColors() {
+      const picVal = document.getElementById('editPicSelect').value;
+      const statusVal = document.getElementById('editStatusSelect').value;
+
+      const pSt = getPicStyle(picVal);
+      const pBox = document.getElementById('drawerPicBox');
+      pBox.innerText = picVal ? `PIC: ${pSt.name}` : 'Unassigned';
+      pBox.style.backgroundColor = pSt.bgColor;
+      pBox.style.color = pSt.textColor;
+
+      const picSelect = document.getElementById('editPicSelect');
+      picSelect.style.backgroundColor = pSt.bgColor;
+      picSelect.style.color = pSt.textColor;
+
+      const sSt = getStatusStyle(statusVal);
+      const statusSelect = document.getElementById('editStatusSelect');
+      statusSelect.style.backgroundColor = sSt.bgColor;
+      statusSelect.style.color = sSt.textColor;
+
+      const isDone = statusVal === 'FINISH';
+      document.getElementById('drawerDoneIndicator').innerHTML =
+        `Checkbox Kolom B: <strong class="${isDone ? 'text-emerald-600' : 'text-slate-700'}">${isDone ? 'TRUE ☑' : 'FALSE ☐'}</strong>`;
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerBackdrop').classList.add('hidden');
+      document.getElementById('taskDrawer').classList.add('translate-x-full');
+      state.editingRowNumber = null;
+    }
+
+    async function saveTaskDrawer() {
+      if (!state.editingRowNumber) return;
+      const tasks = sheetDatabase[state.activeMonth] || [];
+      const task = tasks.find(t => t.rowNumber === state.editingRowNumber);
+      if (!task) return;
+
+      const btn = document.getElementById('saveDrawerBtn');
+      btn.disabled = true;
+      btn.innerText = 'Menyimpan...';
+
+      const diffs = [];
+      const newPic = document.getElementById('editPicSelect').value;
+      const newPrio = document.getElementById('editPrioritySelect').value;
+      const newStatus = document.getElementById('editStatusSelect').value;
+      const newPrev = document.getElementById('editPreviewInput').value.trim();
+      const newFa = document.getElementById('editFaInput').value.trim();
+
+      if (task.pic !== newPic) diffs.push(`PIC: ${task.pic || 'Unassigned'} → ${newPic || 'Unassigned'}`);
+      if (task.status !== newStatus) diffs.push(`Status: ${task.status} → ${newStatus}`);
+      if (task.priority !== newPrio) diffs.push(`Priority: ${task.priority} → ${newPrio}`);
+      if (task.linkPreview !== newPrev) diffs.push(`Preview: "${task.linkPreview || '-'}" → "${newPrev || '-'}"`);
+      if (task.linkFa !== newFa) diffs.push(`FA: "${task.linkFa || '-'}" → "${newFa || '-'}"`);
+
+      task.pic = newPic;
+      task.priority = newPrio;
+      task.status = newStatus;
+      task.linkPreview = newPrev;
+      task.linkFa = newFa;
+
+      const payload = {
+        action: 'updateTask',
+        sheet: state.activeMonth,
+        rowNumber: task.rowNumber,
+        pic: newPic,
+        priority: newPrio,
+        status: newStatus,
+        linkPreview: newPrev,
+        linkFa: newFa,
+        actor: state.isLead ? WHITELIST_LEAD : (newPic || 'Tim GD')
+      };
+
+      if (state.isLead) {
+        const newBrand = document.getElementById('editBrandSelect').value;
+        const newDl = document.getElementById('editDeadlineInput').value.trim();
+        const newBrief = document.getElementById('editBriefInput').value.trim();
+        const newLeadNotes = document.getElementById('editLeadNotesInput').value.trim();
+
+        if (task.brand !== newBrand) diffs.push(`Brand: ${task.brand} → ${newBrand}`);
+        if (task.deadline !== newDl) diffs.push(`Deadline: ${task.deadline || '-'} → ${newDl || '-'}`);
+        if (task.brief !== newBrief) diffs.push('Brief di-update oleh Lead');
+        if ((task.leadNotes || '') !== newLeadNotes) {
+          diffs.push(`Kolom M: "${task.leadNotes || 'Kosong'}" → "${newLeadNotes || 'Kosong'}"`);
+        }
+
+        task.brand = newBrand;
+        task.deadline = newDl;
+        task.brief = newBrief;
+        task.leadNotes = newLeadNotes;
+
+        payload.brand = newBrand;
+        payload.deadline = newDl;
+        payload.brief = newBrief;
+        payload.leadNotes = newLeadNotes;
+      }
+
+      try {
+        const res = await postToAppsScript(payload);
+        if (res && res.ok === false) throw new Error(res.error);
+
+        if (diffs.length > 0) {
+          recordActivityLog({
+            actor: state.isLead ? WHITELIST_LEAD : (newPic || 'Tim GD'),
+            role: state.isLead ? 'Lead GD' : 'PIC GD',
+            target: `${state.activeMonth} • ROW ${task.rowNumber}`,
+            action: state.isLead ? 'Lead QC / Update' : 'Task Updated',
+            detail: diffs.join(' • ')
+          });
+        }
+
+        const savedCode = `ROW ${task.rowNumber}`;
+        closeDrawer();
+        renderWorkspace();
+        showToast(`${savedCode} tersimpan & disinkronkan ke Sheet`);
+      } catch (err) {
+        showToast('Gagal menyimpan: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Simpan ke Sheet';
+      }
+    }
+
+    // ============================================================================
+    // 15. CREATE NEW MONTH TAB & SIMULATE SHEET REQUESTER INPUT
+    // ============================================================================
+    function openNewMonthModal() {
+      document.getElementById('newMonthModal').classList.remove('hidden');
+      document.getElementById('newMonthModal').classList.add('flex');
+      document.getElementById('newMonthNameInput').focus();
+    }
+
+    function closeNewMonthModal() {
+      document.getElementById('newMonthModal').classList.add('hidden');
+      document.getElementById('newMonthModal').classList.remove('flex');
+    }
+
+    async function confirmCreateMonth() {
+      const raw = document.getElementById('newMonthNameInput').value.trim().toUpperCase();
+      if (!raw) return;
+
+      const btn = document.getElementById('createMonthSubmitBtn');
+      btn.disabled = true;
+      btn.innerText = 'Membuat...';
+
+      try {
+        if (IS_LIVE_API) {
+          const res = await postToAppsScript({ action: 'createMonth', monthName: raw });
+          if (!res.ok) throw new Error(res.error);
+          state.activeMonth = raw;
+          await fetchFromAppsScript(false);
+        } else {
+          if (sheetDatabase[raw]) {
+            showToast(`Tab "${raw}" sudah ada di Sheet`);
+            return;
+          }
+          sheetDatabase[raw] = [];
+          state.activeMonth = raw;
+          renderMonthDropdown();
+          renderWorkspace();
+        }
+
+        recordActivityLog({
+          actor: state.isLead ? WHITELIST_LEAD : 'Tim GD (Web)',
+          role: state.isLead ? 'Lead GD' : 'PIC GD',
+          target: `SHEET • ${raw}`,
+          action: 'Month Tab Created',
+          detail: `Tab bulan baru "${raw}" dibuat beserta validasi ${brandRegistry.length} Brand & ${picRegistry.length} PIC`
+        });
+
+        document.getElementById('newMonthNameInput').value = '';
+        closeNewMonthModal();
+        showToast(`Tab bulan "${raw}" berhasil dibuat di Sheet`);
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Buat Tab Sheet';
+      }
+    }
+
+    function openRequesterSimModal() {
+      document.getElementById('requesterSimModal').classList.remove('hidden');
+      document.getElementById('requesterSimModal').classList.add('flex');
+    }
+
+    function closeRequesterSimModal() {
+      document.getElementById('requesterSimModal').classList.add('hidden');
+      document.getElementById('requesterSimModal').classList.remove('flex');
+    }
+
+    function submitRequesterSim() {
+      const brand = document.getElementById('simBrandInput').value.trim() || 'Whiteinc';
+      const reporter = document.getElementById('simReporter').value.trim().toUpperCase() || 'SALSA';
+      const brief = document.getElementById('simBrief').value.trim() || `${brand.toUpperCase()} - NEW PRODUCT CAMPAIGN KV`;
+      const priority = document.getElementById('simPriority').value;
+      const deadline = document.getElementById('simDeadline').value.trim() || '20 Dec 2026';
+      const customChipBg = document.getElementById('simSheetChipBg').value;
+
+      const currentRows = sheetDatabase[state.activeMonth] || [];
+      const maxRow = currentRows.reduce((acc, item) => Math.max(acc, item.rowNumber), 1);
+      const nextRowNumber = maxRow + 1;
+
+      const isKnownBrand = brandRegistry.some(b => b.name.toLowerCase() === brand.toLowerCase());
+      const newTask = {
+        rowNumber: nextRowNumber,
+        brand,
+        brief,
+        status: 'WAITING RESPONSE',
+        priority,
+        deadline,
+        pic: '',
+        reporter,
+        linkPreview: `ROW ${nextRowNumber}`,
+        linkFa: '',
+        leadNotes: '',
+        // Pass custom chip color if brand is brand-new from Google Sheets
+        brandBg: isKnownBrand ? undefined : customChipBg,
+        brandText: isKnownBrand ? undefined : getAutoContrastColor(customChipBg)
+      };
+
+      currentRows.push(newTask);
+      sheetDatabase[state.activeMonth] = currentRows;
+
+      // Auto-register if new Brand came from Sheet
+      ensureDynamicEntitiesSynced([newTask]);
+
+      recordActivityLog({
+        actor: `${reporter} (Sheet)`,
+        role: 'Requester',
+        target: `${state.activeMonth} • ROW ${nextRowNumber}`,
+        action: 'New Sheet Row',
+        detail: `Input request baru: [${brand}] ${brief}`
+      });
+
+      document.getElementById('simBrief').value = '';
+      closeRequesterSimModal();
+      renderWorkspace();
+      showToast(`Baris baru masuk dari Sheet → Otomatis jadi ROW ${nextRowNumber}`);
+    }
+
+    // ============================================================================
+    // 16. UTILITIES
+    // ============================================================================
+    function showToast(message) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastText').innerText = message;
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>

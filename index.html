@@ -45,7 +45,7 @@
             <h1 class="text-sm font-semibold text-slate-900 tracking-tight">GD Creative Board</h1>
             <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/70">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-              Menghubungkan...
+              Syncing...
             </span>
           </div>
           <p class="text-[11px] text-slate-400 leading-none mt-1">PT Tumbuh Karya Abadi • Two-Way Sheet Sync</p>
@@ -408,8 +408,8 @@
 
     const state = {
       viewMode: 'list',
-      tabs: ['NOV', 'DEC'],
-      activeTab: 'DEC',
+      tabs: JSON.parse(localStorage.getItem('tka_tabs') || '["NOV","DEC"]'),
+      activeTab: localStorage.getItem('tka_active_tab') || 'DEC',
       isLead: false,
       leadEmail: '',
       idToken: localStorage.getItem('tka_lead_token') || '',
@@ -468,7 +468,6 @@
       return url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 26) + (url.length > 34 ? '…' : '');
     }
 
-    // Render teks campuran + Smart Chip + Hyperlink pada Brief maupun Reporter
     function renderRunsHtml(runsArray, fallbackText) {
       const urlRegex = /((?:https?:\/\/|www\.|drive\.google\.com\/|docs\.google\.com\/|figma\.com\/|canva\.com\/)[^\s<]+)/gi;
 
@@ -508,15 +507,51 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function saveTabCache() {
+      try {
+        localStorage.setItem('tka_tabs', JSON.stringify(state.tabs));
+        localStorage.setItem('tka_active_tab', state.activeTab);
+        localStorage.setItem(`tka_cache_${state.activeTab}`, JSON.stringify({
+          brands: state.brands,
+          pics: state.pics,
+          tasks: state.tasks,
+          logs: state.logs
+        }));
+      } catch (e) {}
+    }
+
+    function loadTabCache(tabName) {
+      try {
+        const raw = localStorage.getItem(`tka_cache_${tabName}`);
+        if (!raw) return false;
+        const cached = JSON.parse(raw);
+        if (Array.isArray(cached.brands) && cached.brands.length) state.brands = cached.brands;
+        if (Array.isArray(cached.pics) && cached.pics.length) state.pics = cached.pics;
+        state.tasks = cached.tasks || [];
+        state.logs = cached.logs || [];
+        return true;
+      } catch (e) {
+        return false;
+      }
     }
 
     // =========================================================================
-    // DATA FETCHING (TWO-WAY SYNC DENGAN APPS SCRIPT)
+    // DATA FETCHING (INSTANT CACHE 0ms + BACKGROUND SHEET SYNC)
     // =========================================================================
     async function fetchData(forceToast = false) {
       const icon = document.getElementById('refreshIcon');
       icon.classList.add('animate-spin');
+
+      // Render cache lokal langsung dalam 0ms agar layar tidak menunggu spinner
+      const hasCache = loadTabCache(state.activeTab);
+      if (hasCache) {
+        updateSyncBadge('syncing');
+        populateFilterDropdowns();
+        renderWorkspace();
+      }
 
       try {
         const url = new URL(APPS_SCRIPT_URL);
@@ -547,6 +582,7 @@
         state.tasks = data.tasks || [];
         state.logs = data.logs || [];
 
+        saveTabCache();
         updateSyncBadge('live');
         syncLeadUiState();
         populateFilterDropdowns();
@@ -570,7 +606,7 @@
         badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Sync Error';
       } else {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80';
-        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Menghubungkan...';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>Syncing...';
       }
     }
 
@@ -777,7 +813,7 @@
     function renderListView(tasks) {
       const tbody = document.getElementById('listTableBody');
       if (!tasks.length) {
-        tbody.innerHTML = `<tr><td colspan="10" class="py-12 text-center text-slate-400 text-xs">Tidak ada request yang sesuai filter pada tab ${state.activeTab}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="py-12 text-center text-slate-400 text-xs">Tidak ada request pada tab ${state.activeTab}.</td></tr>`;
         return;
       }
 
@@ -932,7 +968,7 @@
     }
 
     // =========================================================================
-    // MODAL EDIT & TWO-WAY UPDATES
+    // MODAL EDIT & OPTIMISTIC TWO-WAY UPDATES (TANPA DOUBLE-FETCH)
     // =========================================================================
     function openEditModal(rowNumber) {
       const task = state.tasks.find(t => t.rowNumber === rowNumber);
@@ -1013,6 +1049,7 @@
       }
 
       Object.assign(task, updates);
+      saveTabCache();
       closeModal('editModal');
       renderWorkspace();
       await pushUpdateToSheet(rowNumber, updates);
@@ -1022,13 +1059,14 @@
       const task = state.tasks.find(t => t.rowNumber === rowNumber);
       if (!task) return;
       task[field] = value;
+      saveTabCache();
       renderWorkspace();
       await pushUpdateToSheet(rowNumber, { [field]: value });
     }
 
     async function pushUpdateToSheet(rowNumber, payloadObj) {
       try {
-        showToast('Menyimpan ke Google Sheet...');
+        updateSyncBadge('syncing');
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           body: JSON.stringify({
@@ -1041,12 +1079,22 @@
         });
         const data = await res.json();
         if (!data.ok) {
+          updateSyncBadge('error');
           showToast('Gagal simpan: ' + (data.error || 'Error'));
           return;
         }
-        fetchData(false);
-        showToast('✅ Tersimpan & sinkron ke Google Sheet!');
+        // Langsung terapkan nama file Drive hasil resolve dari doPost tanpa fetchData ulang
+        const task = state.tasks.find(t => t.rowNumber === rowNumber);
+        if (task) {
+          if (data.resolvedPreview !== undefined) task.linkPreview = data.resolvedPreview;
+          if (data.resolvedFa !== undefined) task.linkFa = data.resolvedFa;
+          saveTabCache();
+          renderWorkspace();
+        }
+        updateSyncBadge('live');
+        showToast('✅ Tersimpan ke Google Sheet!');
       } catch (err) {
+        updateSyncBadge('error');
         showToast('Gagal mengirim perubahan ke Sheet.');
       }
     }
@@ -1111,6 +1159,7 @@
 
     async function saveConfigToSheet() {
       closeModal('configModal');
+      saveTabCache();
       populateFilterDropdowns();
       renderWorkspace();
       try {
@@ -1181,7 +1230,6 @@
     window.addEventListener('DOMContentLoaded', () => {
       syncLeadUiState();
       populateFilterDropdowns();
-      renderWorkspace();
       fetchData(false);
       setTimeout(initGoogleSignIn, 600);
     });
